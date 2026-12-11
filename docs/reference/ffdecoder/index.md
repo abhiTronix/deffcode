@@ -22,6 +22,6 @@ limitations under the License.
 
 <img src="../../assets/images/ffdecoder.png" alt="FFdecoder API Functional Diagram" title="FFdecoder API Functional Diagram" loading="lazy" width="90%" class="shadow2" />
 
-::: deffcode.FFdecoder
+::: deffcode.ffdecoder.FFdecoder
 
 &nbsp;
