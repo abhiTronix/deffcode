@@ -181,7 +181,7 @@ markdown_extensions:
       strip_comments: true
 
 exclude_docs: |
-  overrides/assets/README.md
+  assets/README.md
 
 # Page tree
 nav:
