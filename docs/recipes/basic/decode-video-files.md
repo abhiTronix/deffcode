@@ -20,7 +20,7 @@ limitations under the License.
 
 # :material-file-eye: Decoding Video files
 
-> DeFFcode's FFdecoder API readily supports multimedia Video files path as input to its [`source`](../../reference/sourcer/params/#source) parameter. And with its [`frame_format`](../../reference/sourcer/params/#frame_format) parameter, you can easily decode video frames in any pixel format(s) that are readily supported by all well known Computer Vision libraries _(such as OpenCV)_.  
+> DeFFcode's FFdecoder API readily supports multimedia Video files path as input to its [`source`](../../reference/sourcer/params/#source) parameter. And with its [`frame_format`](../../reference/ffdecoder/params/#frame_format) parameter, you can easily decode video frames in any pixel format(s) that are readily supported by all well known Computer Vision libraries _(such as OpenCV)_.  
 
 We'll discuss its video files support and pixel format capabilities briefly in the following recipes:
 

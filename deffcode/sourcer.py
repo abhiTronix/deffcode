@@ -66,9 +66,9 @@ class Sourcer:
 
     Sourcer API is design as a standalone **Metadata Extraction API** for easily parsing information from multimedia streams available in the
     given Input Source and returns it in either Human-readable _(JSON string)_ or Machine-readable _(Dictionary object)_ type with its
-    [`retrieve_metadata()`](#deffcode.sourcer.Sourcer.retrieve_metadata) method.
+    [`retrieve_metadata()`](../sourcer/#deffcode.sourcer.Sourcer.retrieve_metadata) method.
 
-    !!! info "All metadata attributes available with Sourcer API(On :fontawesome-brands-windows: Windows) are discussed [here ➶](../../recipes/basic/#display-source-video-metadata)."
+    !!! info "All metadata attributes available with Sourcer API(On :fontawesome-brands-windows: Windows) are discussed [here ➶](../../recipes/basic/extract-video-metadata/#extracting-video-metadata-using-sourcer-api)."
 
     Furthermore, Sourcer's [`sourcer_params`](params/#sourcer_params) dictionary parameter can be used to define almost any FFmpeg parameter as well as alter internal API settings.
 

@@ -86,11 +86,11 @@ class FFdecoder:
     [`subprocess`](https://docs.python.org/3/library/subprocess.html) pipe** concurrently with the main thread, while extracting output dataframes(1D arrays)
     into a Numpy buffer. These dataframes are consecutively grabbed from the buffer and decoded into ==[24-bit RGB](https://en.wikipedia.org/wiki/List_of_monochrome_and_RGB_color_formats#24-bit_RGB) _(default)_
     [`ndarray`](https://numpy.org/doc/stable/reference/arrays.ndarray.html#the-n-dimensional-array-ndarray) 3D frames== that are readily available
-    through its [`generateFrame()`](#deffcode.ffdecoder.FFdecoder.generateFrame) method.
+    through its [`generateFrame()`](../ffdecoder/#deffcode.ffdecoder.FFdecoder.generateFrame) method.
 
     FFdecoder API **employs [Sourcer API](../../reference/sourcer) at its backend** for gathering, processing, and validating metadata of all
     multimedia streams available in the given source for formulating/compiling its default FFmpeg pipeline. This metadata information is also
-    available as a JSON string with its [`metadata`](#deffcode.ffdecoder.FFdecoder.metadata) property object and can be updated as desired.
+    available as a JSON string with its [`metadata`](../ffdecoder/#deffcode.ffdecoder.FFdecoder.metadata) property object and can be updated as desired.
 
     FFdecoder API **supports a wide-ranging media stream** as input source such as USB/Virtual/IP Camera Feed, Multimedia video file,
     Screen Capture, Image Sequence, Network protocols _(such as HTTP(s), RTP/RSTP, etc.)_, so on and so forth.
