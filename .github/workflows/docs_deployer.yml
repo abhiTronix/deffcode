@@ -49,7 +49,7 @@ jobs:
         run: python -m pip install -U . $DOCS_DEPS
       - name: check docs links
         run: |
-          zensical build -c
+          zensical build -c --strict
           sh scripts/bash/check_links.sh site
 
   deploy-docs:
