@@ -120,7 +120,7 @@ Install dependencies:
 pip install opencv-python
 
 # Install remaining dependencies
-pip install --upgrade ruff pytest vidgear[core]
+pip install --upgrade ruff==0.17.6 pytest vidgear[core]
 ```
 
 ### Test Dataset Setup

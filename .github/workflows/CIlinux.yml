@@ -68,20 +68,25 @@ jobs:
           sudo chmod +x scripts/bash/prepare_dataset.sh
       - name: Install Pip Dependencies
         run: |
-          sudo pip install -U numpy
-          sudo pip install -U .
-          sudo pip install -U opencv-python-headless 
-          sudo pip install -U vidgear[core]
-          sudo pip install -U ruff six codecov pytest pytest-cov
+          python -m pip install -U pip wheel numpy
+          python -m pip install -U .
+          python -m pip install -U opencv-python-headless vidgear[core]
+          python -m pip install -U ruff==0.17.6 pytest pytest-cov
         if: success()
+      - name: Lint with ruff
+        run: |
+          echo "Using Ruff = $(python -m ruff --version)"
+          python -m ruff check .
+          python -m ruff format --check .
       - name: Run prepare_dataset Bash script
         run: bash scripts/bash/prepare_dataset.sh
         shell: bash
-      - name: Run pytest and ruff
+      - name: Run pytest
         run: |
-          timeout 1200 sudo pytest -sv --cov=deffcode --cov-report=xml --cov-report term-missing tests/ || code=$?; if [[ $code -ne 124 && $code -ne 0 ]]; then exit $code; else echo "EXIT_CODE=$code" >>$GITHUB_ENV; fi
-          ruff check .
-          ruff format --check .
+          python --version
+          code=0
+          timeout 1200 sudo $(which python) -m pytest -sv --cov=deffcode --cov-report=xml --cov-report term-missing tests/ || code=$?
+          if [[ $code -ne 124 && $code -ne 0 ]]; then exit $code; else echo "EXIT_CODE=$code" >>$GITHUB_ENV; fi
         if: success()
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
