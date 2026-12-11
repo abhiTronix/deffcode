@@ -1,0 +1,74 @@
+# Copyright (c) 2019 Abhishek Thakur(@abhiTronix) <abhi.una12@gmail.com>
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#    http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+version: 2.1
+
+setup: true
+
+orbs:
+  path-filtering: circleci/path-filtering@3.0.0
+
+workflows:
+  setup-workflow:
+    jobs:
+      # Matches: on: push: branches: [master]
+      - path-filtering/filter:
+          name: filter-push-master
+          # pipeline.git.base_revision is unset on GitHub App pipelines (orb then defaults to `main`),
+          # so diff against the commit of the previous `master` pipeline (unresolvable → root commit, so all tests run)
+          pre-steps:
+            - checkout:
+                method: blobless
+            - run:
+                name: Find previous master pipeline commit
+                command: |
+                  PREV=$(curl -sf -H "Circle-Token: ${CIRCLE_TOKEN}" \
+                    "https://circleci.com/api/v2/project/gh/abhiTronix/deffcode/pipeline?branch=master" \
+                    | jq -r --arg cur "$CIRCLE_SHA1" \
+                      '[.items[] | .vcs.revision // .trigger_parameters.git.checkout_sha // empty | select(. != $cur)][0] // empty' \
+                    || true)
+                  git cat-file -e "${PREV}^{commit}" 2>/dev/null || PREV=$(git rev-list --max-parents=0 HEAD | tail -1)
+                  echo "Base revision: ${PREV}"
+                  echo "export PREV_SHA=${PREV}" >> "$BASH_ENV"
+          checkout: false
+          base-revision: ${PREV_SHA}
+          config-path: .circleci/continue_config.yml
+          exclude: |
+            .*\.md
+            .*\.html
+            .*\.js
+            .*\.css
+            docs/.*
+            mkdocs\.yml
+            README\.md
+          mapping: |
+            .* run-tests true
+          filters: pipeline.event.name == "push" and pipeline.git.branch == "master"
+
+      # Matches: on: pull_request: branches: [master]
+      - path-filtering/filter:
+          name: filter-pr-master
+          base-revision: master
+          config-path: .circleci/continue_config.yml
+          exclude: |
+            .*\.md
+            .*\.html
+            .*\.js
+            .*\.css
+            docs/.*
+            mkdocs\.yml
+            README\.md
+          mapping: |
+            .* run-tests true
+          filters: pipeline.event.name == "pull_request" and pipeline.event.github.pull_request.base.ref == "master"
