@@ -33,14 +33,8 @@ mkdir -p "$TMPFOLDER/temp_images" \
   "$TMPFOLDER/Downloads/FFmpeg_static" \
   "$TMPFOLDER/Downloads/Test_videos"
 
-# Defining alternate ffmpeg static binaries date/version
+# Defining alternate ffmpeg static binaries date/version (overridable via first argument)
 ALTBINARIES_DATE="${1:-"08-11-2026"}"
-
-# If the date/version is empty, exit
-if [ -z "$ALTBINARIES_DATE" ]; then
-  echo "Error: ALTBINARIES_DATE is empty." >&2
-  exit 1
-fi
 
 # Acknowledging machine OS type
 case $(uname -s | tr '[:upper:]' '[:lower:]') in
@@ -108,7 +102,7 @@ download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/jellyfi
 download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/jellyfish-120-mbps-4k-uhd-h264.mkv -o 120_mbps_4k_uhd_h264.mkv
 echo "Done Downloading Test-Data!"
 
-if [ $OS_NAME = "linux" ]; then
+if [ "$OS_NAME" = "linux" ]; then
   echo "Create undeleteable file for testing"
   touch "$TMPFOLDER"/Downloads/Test_videos/undelete.txt
   sudo chattr +i "$TMPFOLDER"/Downloads/Test_videos/undelete.txt
@@ -117,7 +111,7 @@ if [ $OS_NAME = "linux" ]; then
   echo "Preparing images from video"
   ffmpeg -i "$TMPFOLDER"/Downloads/Test_videos/BigBuckBunny_4sec_VO.mp4 "$TMPFOLDER"/temp_images/out%d.png
   echo "Setting up ffmpeg with v4l2loopback"
-  sudo modprobe v4l2loopback devices=1 video_nr=0 exclusive_caps=1 card_label='VCamera' 
+  sudo modprobe v4l2loopback devices=1 video_nr=0 exclusive_caps=1 card_label='VCamera'
   sudo usermod -aG video "$USER" && sudo chmod 666 /dev/video0
   nohup sudo ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i "$TMPFOLDER"/Downloads/Test_videos/BigBuckBunny_4sec_VO.mp4 -f v4l2 -pix_fmt yuv420p /dev/video0 &
   echo "$USER ALL=NOPASSWD:$(which v4l2-ctl)" | (sudo su -c 'EDITOR="tee" visudo -f /etc/sudoers.d/v4l2ctl')
