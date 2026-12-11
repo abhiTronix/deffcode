@@ -347,3 +347,82 @@ def test_banner_metadata_parsing(
     assert metadata["source_start_sec"] == 10.0
     assert metadata["source_duration_sec"] == 90001.5
     assert metadata["source_audio_bitrate"] == "1411k"
+
+
+def test_banner_streams_parsing(monkeypatch: Any) -> None:
+    """
+    Container tags (multi-line), chapters, programs (stream printed twice), per-stream
+    id/language/start/tbn/disposition/tags, profile, field order, audio layout/format,
+    stream counts, and container bitrate parse from banner.
+    """
+    banner = """Input #0, mpegts, from 'x.ts':
+  Metadata:
+    title           : My Movie
+    comment         : line one
+                    : line two
+  Duration: 00:00:02.00, start: 1.440000, bitrate: 1121 kb/s
+  Chapters:
+    Chapter #0:0: start 0.000000, end 1.000000
+      Metadata:
+        title           : Intro
+  Program 1
+    Metadata:
+      service_name    : P1
+  Stream #0:0[0x100]: Video: h264 (High 4:4:4 Predictive) ([27][0][0][0] / 0x001B), yuv420p(tv, bt709, top first), 720x576 [SAR 16:15 DAR 4:3], 25 fps, 25 tbr, 90k tbn, start 1.440000 (default)
+    Side data:
+      CPB properties: bitrate max/min/avg: 0/0/0 buffer size: 49152 vbv_delay: N/A
+  Program 2
+  Stream #0:0[0x100]: Video: h264 (High 4:4:4 Predictive) ([27][0][0][0] / 0x001B), yuv420p(tv, bt709, top first), 720x576 [SAR 16:15 DAR 4:3], 25 fps, 25 tbr, 90k tbn, start 1.440000 (default)
+  Stream #0:1[0x101](fre): Audio: aac (LC) ([15][0][0][0] / 0x000F), 48000 Hz, 5.1(side), fltp, 384 kb/s (dub) (hearing impaired)
+    Metadata:
+      title           : French dub
+  No Program
+  Stream #0:2(eng): Audio: pcm_s24le, 48000 Hz, 2 channels, s32 (24 bit), 2304 kb/s
+  Stream #0:3: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 300x300 [SAR 1:1 DAR 1:1], 90k tbr, 12800 tbn (attached pic)"""
+    monkeypatch.setattr(Sourcer, "_Sourcer__validate_source", lambda *args, **kwargs: banner)
+    metadata = Sourcer("x.ts").probe_stream(default_stream_indexes=(0, 1)).retrieve_metadata()
+    assert metadata["source_tags"] == {"title": "My Movie", "comment": "line one\nline two"}
+    assert metadata["source_chapters"] == [
+        {"start_sec": 0.0, "end_sec": 1.0, "tags": {"title": "Intro"}}
+    ]
+    assert metadata["source_programs"] == [
+        {"id": 1, "streams": [0], "tags": {"service_name": "P1"}},
+        {"id": 2, "streams": [0, 1], "tags": {}},
+    ]
+    assert metadata["source_streams"][:2] == [
+        {
+            "index": 0,
+            "id": "0x100",
+            "type": "video",
+            "codec": "h264",
+            "profile": "High 4:4:4 Predictive",
+            "language": "",
+            "start_sec": 1.44,
+            "tbn": 90000.0,
+            "disposition": ["default"],
+            "tags": {},
+        },
+        {
+            "index": 1,
+            "id": "0x101",
+            "type": "audio",
+            "codec": "aac",
+            "profile": "LC",
+            "language": "fre",
+            "start_sec": None,
+            "tbn": None,
+            "disposition": ["dub", "hearing_impaired"],
+            "tags": {"title": "French dub"},
+        },
+    ]
+    assert [s["profile"] for s in metadata["source_streams"][2:]] == ["", "Baseline"]
+    assert metadata["source_streams"][3]["tbn"] == 12800.0
+    assert metadata["source_video_profile"] == "High 4:4:4 Predictive"
+    assert metadata["source_video_field_order"] == "top first"
+    assert metadata["source_video_color_space"] == "bt709"
+    assert metadata["source_bitrate"] == "1121k"
+    assert metadata["source_audio_channel_layout"] == "2 channels"
+    assert metadata["source_audio_sample_fmt"] == "s32"
+    assert metadata["source_audio_bitrate"] == "2304k"
+    assert (metadata["source_video_streams"], metadata["source_audio_streams"]) == (2, 2)
+    assert metadata["source_video_attached_pics"] == [1]
