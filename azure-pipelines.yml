@@ -68,8 +68,8 @@ steps:
   displayName: 'Prepare dataset'
 
 - script: |
-    python -m pip install --upgrade pip wheel numpy cython "opencv-python<5"
-    pip install --upgrade vidgear[core] codecov pytest pytest-cov pytest-azurepipelines "opencv-python<5"
+    python -m pip install --upgrade pip wheel numpy "opencv-python<5"
+    pip install --upgrade vidgear[core] pytest pytest-cov pytest-azurepipelines "opencv-python<5"
     pip install --upgrade .
   displayName: 'Install pip dependencies'
 

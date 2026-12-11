@@ -1,12 +1,12 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "deffcode"
 description = "A cross-platform High-performance & Flexible Real-time Video Frames Decoder in Python."
 authors = [{name = "Abhishek Thakur", email = "abhi.una12@gmail.com"}]
-license = {text = "Apache License 2.0"}
+license = "Apache-2.0"
 requires-python = ">=3.11"
 keywords = [
     "FFmpeg",
@@ -29,14 +29,12 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "cython",
     "numpy",
     "requests",
     "colorlog",
@@ -54,6 +52,9 @@ Changelog = "https://abhitronix.github.io/deffcode/latest/changelog/"
 
 [tool.setuptools]
 packages = ["deffcode"]
+
+[tool.setuptools.package-data]
+deffcode = ["py.typed"]
 
 [tool.setuptools.dynamic]
 version = {attr = "deffcode.version.__version__"}
