@@ -284,6 +284,107 @@ decoder.terminate()
 
 &nbsp;
 
+## Decoding interlaced video files
+
+> Interlaced sources _(broadcast MPEG-TS, DV or camcorder AVCHD video)_ store two half-height fields per frame, so their decoded frames show **combing** on motion, and FFdecoder logs a warning about it.
+
+In this example we will check a video file _(say `foo.ts`)_ for interlacing, using Sourcer API's `source_video_field_order` metadata, and deinterlace it with FFmpeg's [`bwdif`](https://ffmpeg.org/ffmpeg-filters.html#bwdif) filter through FFdecoder API's `-vf` parameter, before previewing BGR24 frames with OpenCV.
+
+!!! info "`source_video_field_order` is `progressive`, `top first`, `bottom first`, `top coded first (swapped)` or `bottom coded first (swapped)`, and `\"\"` when the source doesn't tag it. Untagged sources may still be interlaced _(FFmpeg's `idet` filter can detect it)_."
+
+```python
+# import the necessary packages
+from deffcode import FFdecoder, Sourcer
+import cv2
+
+# probe source metadata
+metadata = Sourcer("foo.ts").probe_stream().retrieve_metadata()
+print(metadata["source_video_field_order"])  # top first
+
+# deinterlace into one frame per frame (`mode=send_field` would double the framerate)
+interlaced = metadata["source_video_field_order"] not in ("", "progressive")
+ffparams = {"-vf": "bwdif=mode=send_frame"} if interlaced else {}
+
+# initialize and formulate the decoder for BGR24 output
+decoder = FFdecoder("foo.ts", frame_format="bgr24", **ffparams).formulate()
+
+# grab the BGR24 frames from decoder
+for frame in decoder.generateFrame():
+
+    # check if frame is None
+    if frame is None:
+        break
+
+    # {do something with the frame here}
+
+    # Show output window
+    cv2.imshow("Output", frame)
+
+    # check for 'q' key if pressed
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord("q"):
+        break
+
+# close output window
+cv2.destroyAllWindows()
+
+# terminate the decoder
+decoder.terminate()
+```
+
+&nbsp;
+
+## Decoding a specific chapter from a video file
+
+> Video files _(e.g. Matroska or MP4 movies)_ may contain **chapters**, each with a start and end time and usually a `title` tag.
+
+In this example we will find the chapter titled `"Intro"` in a video file _(say `foo.mkv`)_ using Sourcer API's `source_chapters` metadata, and decode only its frames by seeking with FFmpeg's input `-ss`/`-to` options through FFdecoder API's [`-ffprefixes`](../../reference/ffdecoder/params/#b-exclusive-parameters) attribute, before previewing BGR24 frames with OpenCV.
+
+!!! info "Each `source_chapters` entry is a dictionary with `start_sec`, `end_sec` and `tags` keys, e.g. `{"start_sec": 0.0, "end_sec": 90.5, "tags": {"title": "Intro"}}`."
+
+```python
+# import the necessary packages
+from deffcode import FFdecoder, Sourcer
+import cv2
+
+# probe source metadata, and find chapter titled "Intro"
+metadata = Sourcer("foo.mkv").probe_stream().retrieve_metadata()
+chapter = next(c for c in metadata["source_chapters"] if c["tags"].get("title") == "Intro")
+
+# seek input to chapter start, and stop reading it at chapter end
+ffparams = {"-ffprefixes": ["-ss", str(chapter["start_sec"]), "-to", str(chapter["end_sec"])]}
+
+# initialize and formulate the decoder for BGR24 output
+decoder = FFdecoder("foo.mkv", frame_format="bgr24", **ffparams).formulate()
+
+# grab the BGR24 frames from decoder
+for frame in decoder.generateFrame():
+
+    # check if frame is None
+    if frame is None:
+        break
+
+    # {do something with the frame here}
+
+    # Show output window
+    cv2.imshow("Output", frame)
+
+    # check for 'q' key if pressed
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord("q"):
+        break
+
+# close output window
+cv2.destroyAllWindows()
+
+# terminate the decoder
+decoder.terminate()
+```
+
+!!! note "Input seeking snaps to frames, so decoded frame count may differ by ±1 from `framerate × chapter duration`."
+
+&nbsp;
+
 ## Capturing and Previewing BGR frames from a video file
 
 In this example we will decode **OpenCV supported** live **BGR24** video frames from a given Video file _(say `foo.mp4`)_ in FFdecoder API, and preview them using OpenCV Library's `cv2.imshow()` method.
