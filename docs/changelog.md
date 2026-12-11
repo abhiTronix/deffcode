@@ -20,6 +20,32 @@ limitations under the License.
 
 # Release Notes
 
+## v0.3.1 (In Progress)
+
+??? success "Updates/Improvements"
+    - [x] **CI:**
+        * Replaced AppVeyor with CircleCI Windows pipeline _(Python 3.11-3.14)_, path-filtered against previous `master` pipeline commit or PR base revision, with coverage via `codecov-cli`.
+        * Added automated PyPI upload of release assets on release publish, via trusted publishing _(no stored token)_.
+        * Docs are now built and link-checked on every push, PR and release; deploy jobs merged into one and push `gh-pages` with `GITHUB_TOKEN` instead of a personal access token.
+        * Ruff pinned to `0.17.6` _(also in contribution guide)_, and runs lint/format checks as own step before tests.
+        * Removed unused `six`, `codecov` and `cython` pip installs from CI.
+    - [x] **Maintenance:**
+        * `check_links.sh` now validates `#fragment` anchors across pages.
+        * Removed dead `ALTBINARIES_DATE` empty check from `prepare_dataset.sh`.
+        * Pruned stale ruff per-file-ignores; package re-exports declared in `__all__`.
+    - [x] **Packaging:**
+        * Added PEP 561 `py.typed` marker.
+        * Switched to SPDX `license = "Apache-2.0"` _(requires `setuptools>=77`)_.
+        * Removed unused `cython` runtime dependency.
+    - [x] **Docs:**
+        * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
+
+??? bug "Bug-fixes"
+    - [x] **CI:**
+        * Fixed Linux CI matrix testing system Python `3.12` in every job: `sudo pip`/`sudo pytest` bypassed `setup-python`'s interpreter.
+    - [x] **Docs:**
+        * Fixed 56 broken cross-page anchors: API reference now renders from canonical `deffcode.ffdecoder.FFdecoder`/`deffcode.sourcer.Sourcer` paths; fixed stale docstring, `frame_format`, exclusive-parameters and recipe fragments.
+
 ## v0.3.0 (2026-11-10) :material-new-box:
 
 ???+ new "New Features"
