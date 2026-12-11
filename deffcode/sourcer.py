@@ -276,6 +276,8 @@ class Sourcer:
         self.__default_video_bitrate = ""  # handles stream's video bitrate
         self.__default_video_pixfmt = ""  # handles stream's video pixfmt
         self.__default_video_decoder = ""  # handles stream's video decoder
+        self.__default_video_profile = ""  # handles stream's video codec profile
+        self.__default_video_field_order = ""  # handles stream's field order (interlacing)
         self.__default_video_sar = ""  # handles stream's sample aspect ratio
         self.__default_video_dar = ""  # handles stream's display aspect ratio
         self.__default_video_color = {}  # handles stream's color range/space/primaries/transfer
@@ -284,11 +286,19 @@ class Sourcer:
         self.__approx_video_nframes = ""  # handles approx stream frame number
         self.__default_audio_bitrate = ""  # handles stream's audio bitrate
         self.__default_audio_samplerate = ""  # handles stream's audio samplerate
+        self.__default_audio_channel_layout = ""  # handles stream's audio channel layout
+        self.__default_audio_sample_fmt = ""  # handles stream's audio sample format
+        self.__default_source_bitrate = ""  # handles container's overall bitrate
+        self.__source_tags: dict[str, str] = {}  # handles container's metadata tags
+        self.__source_chapters: list[dict[str, Any]] = []  # handles chapters
+        self.__source_programs: list[dict[str, Any]] = []  # handles programs
+        self.__source_streams: list[dict[str, Any]] = []  # handles all streams' properties
 
         # handle various stream flags
         self.__contains_video = False  # contains video
         self.__video_streams = 0  # number of embedded video streams
         self.__video_attached_pics = []  # per-type indexes of attached pictures
+        self.__audio_streams = 0  # number of embedded audio streams
         self.__contains_audio = False  # contains audio
         self.__contains_images = False  # contains image-sequence
 
@@ -351,31 +361,36 @@ class Sourcer:
             (m[0]["source"], m[0].get("source_demuxer")) for m in extra_metadata
         ]
         # validate source and extract metadata
-        self.__ffsp_output = self.__validate_source(
-            self.__source,
-            source_demuxer=self.__source_demuxer,
-            forced_validate=(self.__forcevalidatesource if self.__source_demuxer is None else True),
+        self.__ffsp_output = self.__parse_banner(
+            self.__validate_source(
+                self.__source,
+                source_demuxer=self.__source_demuxer,
+                forced_validate=(
+                    self.__forcevalidatesource if self.__source_demuxer is None else True
+                ),
+            )
         )
-        # count video streams; warn on out-of-range indexes (extractors fall back to stream 0)
-        for kind, index in zip(("Video:", "Audio:"), default_stream_indexes, strict=True):
-            lines = [
-                line
-                for line in self.__ffsp_output.split("\n")
-                if "Stream #" in line and kind in line
-            ]
-            count = len(lines)
-            if count and not 0 <= index < count:
+        # count streams; warn on out-of-range indexes (extractors fall back to stream 0)
+        videos, audios = (
+            [s for s in self.__source_streams if s["type"] == kind] for kind in ("video", "audio")
+        )
+        for kind, streams, index in zip(
+            ("video", "audio"), (videos, audios), default_stream_indexes, strict=True
+        ):
+            if streams and not 0 <= index < len(streams):
                 logger.warning(
                     "Invalid {} stream index `{}` ({} available). Falling back to stream 0.".format(
-                        kind[:-1].lower(), index, count
+                        kind, index, len(streams)
                     )
                 )
-            if kind == "Video:":
-                self.__video_streams = count
-                # cover art / thumbnails are single still images, not video
-                self.__video_attached_pics = [
-                    i for i, line in enumerate(lines) if "(attached pic)" in line
-                ]
+        self.__video_streams, self.__audio_streams = len(videos), len(audios)
+        # cover art / thumbnails are single still images, not video
+        self.__video_attached_pics = [
+            i for i, s in enumerate(videos) if "attached_pic" in s["disposition"]
+        ]
+        selected = default_stream_indexes[0]
+        selected = selected if 0 <= selected < self.__video_streams else 0
+        self.__default_video_profile = videos[selected]["profile"] if videos else ""
         # parse resolution and framerate
         video_rfparams = self.__extract_resolution_framerate(
             default_stream=default_stream_indexes[0]
@@ -410,6 +425,7 @@ class Sourcer:
         video_props = self.__extract_video_sar_nd_color(default_stream=default_stream_indexes[0])
         if video_props:
             self.__default_video_sar = video_props.pop("sar")
+            self.__default_video_field_order = video_props.pop("field_order")
             self.__default_video_color = video_props
             if self.__default_video_resolution:
                 w, h = self.__default_video_resolution
@@ -433,14 +449,17 @@ class Sourcer:
             if audio_params:
                 self.__default_audio_bitrate = audio_params["bitrate"]
                 self.__default_audio_samplerate = audio_params["samplerate"]
+                self.__default_audio_channel_layout = audio_params["channel_layout"]
+                self.__default_audio_sample_fmt = audio_params["sample_fmt"]
             # parse video duration
             self.__default_source_duration = self.__extract_duration()
             # parse start time (Duration may or may not include it, depending on demuxer)
             start = re.search(r"Duration:.*?start:\s(-?\d+(?:\.\d+)?)", self.__ffsp_output)
             self.__default_source_start = float(start[1]) if start else 0.0
+            # parse container bitrate (streams in Matroska, MPEG-TS, etc. often have none)
+            bitrate = re.search(r"Duration:.*?bitrate:\s(\d+)\s([kM])b/s", self.__ffsp_output)
+            self.__default_source_bitrate = "{}{}".format(*bitrate.groups()) if bitrate else ""
             # calculate all flags
-            selected = default_stream_indexes[0]
-            selected = selected if 0 <= selected < self.__video_streams else 0
             self.__contains_video = bool(
                 self.__default_video_bitrate
                 or (self.__default_video_framerate and self.__default_video_resolution)
@@ -519,12 +538,14 @@ class Sourcer:
                 "source_video_framerate": self.__default_video_framerate,
                 "source_video_orientation": self.__default_video_orientation,
                 "source_video_decoder": self.__default_video_decoder,
+                "source_video_profile": self.__default_video_profile,
                 "source_video_sar": self.__default_video_sar,
                 "source_video_dar": self.__default_video_dar,
                 **{
                     "source_video_color_" + k: self.__default_video_color.get(k, "")
                     for k in ("range", "space", "primaries", "transfer")
                 },
+                "source_video_field_order": self.__default_video_field_order,
                 "source_duration_sec": self.__default_source_duration,
                 "source_start_sec": self.__default_source_start,
                 "approx_video_nframes": (
@@ -538,14 +559,22 @@ class Sourcer:
                     )  # check if any loops in filters
                     else None
                 ),
+                "source_bitrate": self.__default_source_bitrate,
                 "source_video_bitrate": self.__default_video_bitrate,
                 "source_audio_bitrate": self.__default_audio_bitrate,
                 "source_audio_samplerate": self.__default_audio_samplerate,
+                "source_audio_channel_layout": self.__default_audio_channel_layout,
+                "source_audio_sample_fmt": self.__default_audio_sample_fmt,
                 "source_has_video": self.__contains_video,
                 "source_video_streams": self.__video_streams,
                 "source_video_attached_pics": self.__video_attached_pics,
                 "source_has_audio": self.__contains_audio,
+                "source_audio_streams": self.__audio_streams,
                 "source_has_image_sequence": self.__contains_images,
+                "source_tags": self.__source_tags,
+                "source_chapters": self.__source_chapters,
+                "source_programs": self.__source_programs,
+                "source_streams": self.__source_streams,
             }
         )
         # add output metadata properties (if available)
@@ -771,23 +800,84 @@ class Sourcer:
         if "Output #" in metadata:
             metadata, self.__metadata_output = metadata.split("Output #")
         # primary `source_*` metadata must only describe input 0
-        metadata = re.split(r"^Input #1\b", metadata, maxsplit=1, flags=re.M)[0]
-        # FFmpeg prints a stream once per program it belongs to, but `0:v:N` counts
-        # unique streams: drop repeated `Stream #` lines with their indented blocks
-        seen, skip, lines = set(), None, []
-        for line in metadata.split("\n"):
-            indent = len(line) - len(line.lstrip())
+        return re.split(r"^Input #1\b", metadata, maxsplit=1, flags=re.M)[0]
+
+    def __parse_banner(self, banner: str) -> str:
+        """
+        This Internal method parses container tags, chapters, programs, and per-stream properties from metadata.
+
+        Parameters:
+            banner (str): FFmpeg banner of the input source.
+
+        **Returns:** Banner without repeated `Stream #` blocks _(FFmpeg prints a stream once per program it belongs to, but `0:v:N` counts unique streams)_.
+        """
+        self.__source_tags, self.__source_chapters = {}, []
+        self.__source_programs, self.__source_streams = [], []
+        owner, tags, key = self.__source_tags, None, ""
+        program, seen, skip, tags_indent, lines = None, set(), None, 0, []
+        for line in banner.split("\n"):
+            indent, text = len(line) - len(line.lstrip()), line.strip()
             if skip is not None and indent > skip:
                 continue
             skip = None
-            stream = re.match(r"\s*Stream #(\d+:\d+)", line)
-            if stream:
-                if stream.group(1) in seen:
-                    skip = indent
-                    continue
-                seen.add(stream.group(1))
             lines.append(line)
-        # return metadata based on params
+            # `key : value` lines of a `Metadata:` block (continuation lines have no key)
+            if tags is not None and indent > tags_indent and ":" in text:
+                name, _, value = text.partition(":")
+                if name.strip():
+                    key = name.strip()
+                    tags[key] = value.strip()
+                else:
+                    tags[key] += "\n" + value.strip()
+                continue
+            tags = None
+            if text == "Metadata:":
+                tags, tags_indent = owner, indent
+            elif text.startswith("Input #"):
+                owner = self.__source_tags
+            elif chapter := re.match(r"Chapter #\d+:\d+: start (\S+), end (\S+)", text):
+                owner = {}
+                self.__source_chapters.append(
+                    {"start_sec": float(chapter[1]), "end_sec": float(chapter[2]), "tags": owner}
+                )
+            elif prog := re.match(r"Program (\d+)", text):
+                owner = {}
+                program = {"id": int(prog[1]), "streams": [], "tags": owner}
+                self.__source_programs.append(program)
+            elif text == "No Program":
+                program = None
+            elif stream := re.match(
+                r"Stream #\d+:(\d+)(?:\[(\w+)\])?(?:\(([^)]+)\))?:\s(\w+):\s([\w-]+)(?:\s\(([^()/]+)\))?",
+                text,
+            ):
+                index = int(stream[1])
+                program is not None and program["streams"].append(index)
+                if index in seen:
+                    skip = indent
+                    lines.pop()
+                    continue
+                seen.add(index)
+                owner = {}
+                start = re.search(r",\sstart\s(-?\d+(?:\.\d+)?)", text)
+                tbn = re.search(r"(\d+(?:\.\d+)?)(k?)\stbn", text)
+                # trailing `(default) (hearing impaired)`, named as `-dispositions` flags
+                trailing = re.search(r"(?:\s\([a-z -]+\))*$", text)[0]
+                self.__source_streams.append(
+                    {
+                        "index": index,
+                        "id": stream[2] or "",
+                        "type": stream[4].lower(),
+                        "codec": stream[5],
+                        "profile": stream[6] or "",
+                        "language": stream[3] or "",
+                        "start_sec": float(start[1]) if start else None,
+                        "tbn": float(tbn[1]) * (1000 if tbn[2] else 1) if tbn else None,
+                        "disposition": [
+                            re.sub(r"[ -]", "_", x) for x in re.findall(r"\(([^)]+)\)", trailing)
+                        ],
+                        "tags": owner,
+                    }
+                )
         return "\n".join(lines)
 
     def __extract_video_bitrate(self, default_stream: int = 0) -> str:
@@ -887,7 +977,7 @@ class Sourcer:
         Parameters:
             default_stream (int): selects specific video-stream in case of multiple ones.
 
-        **Returns:** Default Video SAR(defaults `[1, 1]`) and color range/space/primaries/transfer(`""` if unknown) as dictionary value.
+        **Returns:** Default Video SAR(defaults `[1, 1]`), color range/space/primaries/transfer and field order(`""` if unknown) as dictionary value.
         """
         identifiers = ["Video:", "Stream #"]
         meta_text = [
@@ -907,6 +997,7 @@ class Sourcer:
             "space": "",
             "primaries": "",
             "transfer": "",
+            "field_order": "",
         }
         # pixfmt details, e.g. `yuv420p10le(tv, bt2020nc/bt2020/smpte2084, progressive)`,
         # `yuvj420p(pc, top coded first (swapped))` or `yuv420p(tv, bt709, progressive)`
@@ -916,7 +1007,9 @@ class Sourcer:
         for token in details[1].split(", ") if details else []:
             if token in ("tv", "pc"):
                 result["range"] = token
-            elif token != "progressive" and "first" not in token:  # skip field order
+            elif token == "progressive" or "first" in token:
+                result["field_order"] = token
+            else:
                 # `space/primaries/transfer`, or a single name when all three match
                 parts = ["" if x == "unknown" else x for x in token.split("/")]
                 result["space"], result["primaries"], result["transfer"] = (parts * 3)[:3]
@@ -929,7 +1022,7 @@ class Sourcer:
         Parameters:
             default_stream (int): selects specific audio-stream in case of multiple ones.
 
-        **Returns:** Default Audio-stream bitrate and sample-rate as string value.
+        **Returns:** Default Audio-stream bitrate, sample-rate, channel layout and sample format as string value.
         """
         identifiers = ["Audio:", "Stream #"]
         meta_text = [
@@ -945,6 +1038,10 @@ class Sourcer:
             # filter data
             filtered_audio_bitrate = re.findall(r",\s[0-9]+\s\w\w[\/]s", selected_stream.strip())
             filtered_audio_samplerate = re.findall(r",\s[0-9]+\sHz", selected_stream.strip())
+            # `48000 Hz, 5.1(side), fltp` or `48000 Hz, 2 channels, s32 (24 bit)`
+            layout_fmt = re.search(r"\d+\sHz,\s([^,]+)(?:,\s(\w+))?", selected_stream)
+            result["channel_layout"] = layout_fmt[1] if layout_fmt else ""
+            result["sample_fmt"] = (layout_fmt[2] or "") if layout_fmt else ""
             # get audio bitrate metadata
             if filtered_audio_bitrate:
                 filtered = filtered_audio_bitrate[0].split(" ")[1:3]
@@ -958,7 +1055,7 @@ class Sourcer:
             result["samplerate"] = (
                 filtered_audio_samplerate[0].split(", ")[1] if filtered_audio_samplerate else ""
             )
-        return result if result and (len(result) == 2) else {}
+        return result
 
     def __extract_resolution_framerate(
         self, default_stream: int = 0, extract_output: bool = False
