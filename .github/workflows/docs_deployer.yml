@@ -19,160 +19,68 @@ on:
     branches:
       - dev
       - master
+  pull_request:
+    branches:
+      - dev
+      - master
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 env:
   PYTHON_VERSION: 3.11
-  GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
-  GIT_NAME: ${{ secrets.GIT_NAME }}
-  GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+  DOCS_DEPS: >-
+    zensical
+    mkdocstrings-python
+    git+https://github.com/squidfunk/mike.git
 
 jobs:
-  deploy-docs-release:
-    name: Deploy Release Docs
-    if: github.event_name == 'release' && github.event.action == 'published'
+  check-docs:
+    name: Build & Check Docs
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: install_deffcode
-        run: |
-          python -m pip install --upgrade pip wheel setuptools
-          pip install .
-        if: success()
-      - name: install_docs_deps
-        run: |
-          pip install -U zensical mkdocstrings-python
-          pip install -U "git+https://github.com/squidfunk/mike.git"
-        if: success()
-      - name: git configure
-        run: |
-          REMOTE="https://${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          git config --global user.name "${GIT_NAME}"
-          git config --global user.email "${GIT_EMAIL}"
-          git remote set-url origin ${REMOTE}
-        if: success()
-      - name: Release name_configure
-        run: |
-          echo "RELEASE_NAME=$(python -c 'import deffcode; print(deffcode.__version__)')" >>$GITHUB_ENV
-        shell: bash
-        if: success()
-      - name: Check deploy Skip
-        id: skip_check
-        uses: fkirc/skip-duplicate-actions@master
-        with:
-          concurrent_skipping: 'never'
-          skip_after_successful_duplicate: 'true'
-      - name: mike deploy docs release
-        run: |
-          echo "${{ env.NAME_RELEASE }}"
-          mike deploy --push --update-aliases --alias-type=copy ${{ env.NAME_RELEASE }} ${{ env.RELEASE_NAME }} --title=${{ env.RELEASE_NAME }} 
-        env:
-          NAME_RELEASE: "v${{ env.RELEASE_NAME }}-release"
-        if: success() && ${{ steps.skip_check.outputs.should_skip != 'true' }}
-
-  deploy-docs-stable:
-    name: Deploy Latest Docs
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: install_deffcode
-        run: |
-          python -m pip install --upgrade pip wheel setuptools
-          pip install .
-        if: success()
-      - name: install_docs_deps
-        run: |
-          pip install -U zensical mkdocstrings-python
-          pip install -U "git+https://github.com/squidfunk/mike.git"
-        if: success()
-      - name: git configure
-        run: |
-          REMOTE="https://${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          git config --global user.name "${GIT_NAME}"
-          git config --global user.email "${GIT_EMAIL}"
-          git remote set-url origin ${REMOTE}
-        if: success()
-      - name: Release name_configure
-        run: |
-          echo "RELEASE_NAME=$(python -c 'import deffcode; print(deffcode.__version__)')" >>$GITHUB_ENV
-        shell: bash
-        if: success()
-      - name: Check deploy Skip
-        id: skip_check
-        uses: fkirc/skip-duplicate-actions@master
-        with:
-          concurrent_skipping: 'never'
-          skip_after_successful_duplicate: 'true'
-      - name: mike deploy docs stable
-        run: |
-          echo "${{ env.NAME_STABLE }}"
-          mike deploy --push --update-aliases --alias-type=copy ${{ env.NAME_STABLE }} latest --title=latest
-          mike set-default --push latest
-        env:
-          NAME_STABLE: "v${{ env.RELEASE_NAME }}-stable"
-        if: success() && ${{ steps.skip_check.outputs.should_skip != 'true' }}
-
-  deploy-docs-dev:
-    name: Deploy Development Docs
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: git checkout dev
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: install_deffcode
-        run: |
-          python -m pip install --upgrade pip wheel setuptools
-          pip install .
-        if: success()
-      - name: install_docs_deps
-        run: |
-          pip install -U zensical mkdocstrings-python
-          pip install -U "git+https://github.com/squidfunk/mike.git"
-        if: success()
-      - name: git configure
-        run: |
-          REMOTE="https://${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          git config --global user.name "${GIT_NAME}"
-          git config --global user.email "${GIT_EMAIL}"
-          git remote set-url origin ${REMOTE}
-        if: success()
-      - name: Release name_configure
-        run: |
-          echo "RELEASE_NAME=$(python -c 'import deffcode; print(deffcode.__version__)')" >>$GITHUB_ENV
-        shell: bash
-        if: success()
-      - name: Check deploy Skip
-        id: skip_check
-        uses: fkirc/skip-duplicate-actions@master
-        with:
-          concurrent_skipping: 'never'
-          skip_after_successful_duplicate: 'true'
+      - name: install_deps
+        run: python -m pip install -U . $DOCS_DEPS
       - name: check docs links
         run: |
           zensical build -c
           sh scripts/bash/check_links.sh site
-        if: success()
-      - name: mike deploy docs dev
-        run: |
-          echo "Releasing ${{ env.NAME_DEV }}"
-          mike deploy --push --update-aliases --alias-type=copy ${{ env.NAME_DEV }} dev --title=dev
+
+  deploy-docs:
+    name: Deploy Docs
+    needs: check-docs
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # mike pushes to gh-pages with GITHUB_TOKEN
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: install_deps
+        run: python -m pip install -U . $DOCS_DEPS
+      - name: mike deploy docs
         env:
-          NAME_DEV: "v${{ env.RELEASE_NAME }}-dev"
-        if: success() && ${{ steps.skip_check.outputs.should_skip != 'true' }}
+          GIT_NAME: ${{ secrets.GIT_NAME }}
+          GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+        run: |
+          git config --global user.name "${GIT_NAME}"
+          git config --global user.email "${GIT_EMAIL}"
+          VER=$(python -c 'import deffcode; print(deffcode.__version__)')
+          if [ "${{ github.event_name }}" = "release" ]; then
+            mike deploy --push --update-aliases --alias-type=copy "v${VER}-release" "${VER}" --title="${VER}"
+          elif [ "${{ github.ref }}" = "refs/heads/master" ]; then
+            mike deploy --push --update-aliases --alias-type=copy "v${VER}-stable" latest --title=latest
+            mike set-default --push latest
+          else
+            mike deploy --push --update-aliases --alias-type=copy "v${VER}-dev" dev --title=dev
+          fi
