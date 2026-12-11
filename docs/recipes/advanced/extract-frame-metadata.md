@@ -20,7 +20,7 @@ limitations under the License.
 
 # :material-timer-sync: Per-Frame Metadata Extraction
 
-> Each raw numpy frame handed to you by FFdecoder normally loses its temporal context — it's just a matrix of pixels with no notion of _when_ it should appear (PTS) or _how_ it was encoded (Keyframe vs. Predictive frame). The [`-extract_metadata`](../../reference/ffdecoder/params/#exclusive-parameters) exclusive parameter closes that gap: when enabled, [`generateFrame()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.generateFrame) yields `(frame, meta)` tuples, where `meta` is a python dict parsed from FFmpeg's [`showinfo`](https://ffmpeg.org/ffmpeg-filters.html#showinfo) filter — emitted on stderr and consumed asynchronously by a background daemon thread so the main `stdout` frame pipe is never throttled.
+> Each raw numpy frame handed to you by FFdecoder normally loses its temporal context — it's just a matrix of pixels with no notion of _when_ it should appear (PTS) or _how_ it was encoded (Keyframe vs. Predictive frame). The [`-extract_metadata`](../../reference/ffdecoder/params/#b-exclusive-parameters) exclusive parameter closes that gap: when enabled, [`generateFrame()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.generateFrame) yields `(frame, meta)` tuples, where `meta` is a python dict parsed from FFmpeg's [`showinfo`](https://ffmpeg.org/ffmpeg-filters.html#showinfo) filter — emitted on stderr and consumed asynchronously by a background daemon thread so the main `stdout` frame pipe is never throttled.
 
 The metadata dict contains the following keys:
 
