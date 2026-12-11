@@ -22,6 +22,18 @@ limitations under the License.
 
 ## v0.3.1 (In Progress)
 
+???+ new "New Features"
+    - [x] **Sourcer:**
+        * Added `source_video_profile` metadata key, reporting the codec profile _(e.g. `Main 10`, `High 4:4:4 Predictive`)_.
+        * Added `source_video_field_order` metadata key, reporting interlacing _(`progressive`, `top first`, `bottom first`, `top coded first (swapped)`, `bottom coded first (swapped)`, or `""` when untagged)_.
+        * Added `source_bitrate` metadata key, reporting container bitrate _(Matroska, MPEG-TS, HLS and raw streams often have no per-stream bitrate)_.
+        * Added `source_audio_channel_layout`, `source_audio_sample_fmt` and `source_audio_streams` metadata keys.
+        * Added `source_streams` metadata key, listing every stream's index, id, type, codec, profile, language, start time, time base, disposition and tags.
+            * 💬 Disposition flags are named as in FFmpeg's `-dispositions` list _(e.g. `attached_pic`, `hearing_impaired`)_.
+        * Added `source_tags`, `source_chapters` and `source_programs` metadata keys, reporting container tags _(e.g. `creation_time`)_, chapters and programs.
+    - [x] **FFdecoder:**
+        * Added warning for interlaced sources _(combed frames)_, suggesting `-vf bwdif=mode=send_frame`. Not logged when `-vf`/`-filter_complex` is defined.
+
 ??? success "Updates/Improvements"
     - [x] **CI:**
         * Replaced AppVeyor with CircleCI Windows pipeline _(Python 3.11-3.14)_, path-filtered against previous `master` pipeline commit or PR base revision, with coverage via `codecov-cli`.
@@ -37,8 +49,14 @@ limitations under the License.
         * Added PEP 561 `py.typed` marker.
         * Switched to SPDX `license = "Apache-2.0"` _(requires `setuptools>=77`)_.
         * Removed unused `cython` runtime dependency.
+    - [x] **Sourcer:**
+        * Video/audio stream counts and cover art indexes now come from a single banner parse, shared with `source_streams`.
+    - [x] **Tests:**
+        * Added coverage for streams, tags, chapters, programs, profile, field order, audio layout/format and container bitrate parsing, and FFdecoder interlaced warning.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
+        * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
+        * Documented new profile, field order, bitrate, audio, stream, tag, chapter and program metadata keys.
 
 ??? bug "Bug-fixes"
     - [x] **CI:**

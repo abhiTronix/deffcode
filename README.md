@@ -123,6 +123,8 @@ Once you have DeFFcode installed, checkout our Well-Documented **[Recipes 🍱][
 - [Accessing RGB frames from a video file][accessing-rgb-frames-from-a-video-file]
 - [Decoding a specific video stream from a multi-stream file][decoding-a-specific-video-stream-from-a-multi-stream-file]
 - [Decoding anamorphic and HDR video files][decoding-anamorphic-and-hdr-video-files]
+- [Decoding interlaced video files][decoding-interlaced-video-files]
+- [Decoding a specific chapter from a video file][decoding-a-specific-chapter-from-a-video-file]
 - [Capturing and Previewing BGR frames from a video file][capturing-and-previewing-bgr-frames-from-a-video-file] _(OpenCV Support)_
 - [Playing with any other FFmpeg pixel formats][playing-with-any-other-ffmpeg-pixel-formats]
 - [Capturing and Previewing frames from a Looping Video][capturing-and-previewing-frames-from-a-looping-video]
@@ -154,6 +156,7 @@ Once you have DeFFcode installed, checkout our Well-Documented **[Recipes 🍱][
   <summary><b>Basic Metadata Recipes</b></summary>
 
 - [Extracting video metadata using Sourcer API][extracting-video-metadata-using-sourcer-api]
+- [Inspecting streams, chapters and programs using Sourcer API][inspecting-streams-chapters-and-programs-using-sourcer-api]
 - [Extracting video metadata using FFdecoder API][extracting-video-metadata-using-ffdecoder-api]
 
 </details>
@@ -285,6 +288,7 @@ print(sourcer.retrieve_metadata(pretty_json=True))
   "source_video_framerate": 60.0,
   "source_video_pixfmt": "yuv420p",
   "source_video_decoder": "h264",
+  "source_video_profile": "High",
   "source_video_sar": [
     1,
     1
@@ -297,15 +301,45 @@ print(sourcer.retrieve_metadata(pretty_json=True))
   "source_video_color_space": "",
   "source_video_color_primaries": "",
   "source_video_color_transfer": "",
+  "source_video_field_order": "progressive",
   "source_duration_sec": 10.0,
   "source_start_sec": 0.0,
   "approx_video_nframes": 600,
+  "source_bitrate": "837k",
   "source_video_bitrate": "832k",
   "source_audio_bitrate": "",
   "source_audio_samplerate": "",
+  "source_audio_channel_layout": "",
+  "source_audio_sample_fmt": "",
   "source_has_video": true,
   "source_has_audio": false,
-  "source_has_image_sequence": false
+  "source_audio_streams": 0,
+  "source_has_image_sequence": false,
+  "source_tags": {
+    "major_brand": "isom",
+    "minor_version": "512",
+    "compatible_brands": "isomiso2avc1mp41"
+  },
+  "source_chapters": [],
+  "source_programs": [],
+  "source_streams": [
+    {
+      "index": 0,
+      "id": "0x1",
+      "type": "video",
+      "codec": "h264",
+      "profile": "High",
+      "language": "und",
+      "start_sec": null,
+      "tbn": 15360.0,
+      "disposition": [
+        "default"
+      ],
+      "tags": {
+        "handler_name": "VideoHandler"
+      }
+    }
+  ]
 }
 ```
 
@@ -408,6 +442,8 @@ Basic Recipes
 [decoding-video-files]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-video-files/#decoding-video-files
 [decoding-a-specific-video-stream-from-a-multi-stream-file]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-video-files/#decoding-a-specific-video-stream-from-a-multi-stream-file
 [decoding-anamorphic-and-hdr-video-files]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-video-files/#decoding-anamorphic-and-hdr-video-files
+[decoding-interlaced-video-files]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-video-files/#decoding-interlaced-video-files
+[decoding-a-specific-chapter-from-a-video-file]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-video-files/#decoding-a-specific-chapter-from-a-video-file
 [decoding-a-specific-rendition-from-a-hls-stream]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-network-streams/#decoding-a-specific-rendition-from-a-hls-stream
 [decoding-camera-devices-using-indexes]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-camera-devices/#decoding-camera-devices-using-indexes
 [decoding-network-streams]: https://abhitronix.github.io/deffcode/latest/recipes/basic/decode-network-streams/#decoding-network-streams
@@ -436,6 +472,7 @@ Basic Recipes
 [extracting-key-frames-as-png-image]: https://abhitronix.github.io/deffcode/latest/recipes/basic/save-keyframe-image/#extracting-key-frames-as-png-image
 [generating-thumbnail-with-a-fancy-filter]: https://abhitronix.github.io/deffcode/latest/recipes/basic/save-keyframe-image/#generating-thumbnail-with-a-fancy-filter
 [extracting-video-metadata-using-sourcer-api]: https://abhitronix.github.io/deffcode/latest/recipes/basic/extract-video-metadata/#extracting-video-metadata-using-sourcer-api
+[inspecting-streams-chapters-and-programs-using-sourcer-api]: https://abhitronix.github.io/deffcode/latest/recipes/basic/extract-video-metadata/#inspecting-streams-chapters-and-programs-using-sourcer-api
 [extracting-video-metadata-using-ffdecoder-api]: https://abhitronix.github.io/deffcode/latest/recipes/basic/extract-video-metadata/#extracting-video-metadata-using-ffdecoder-api
 
 <!--

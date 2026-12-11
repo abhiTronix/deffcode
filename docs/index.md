@@ -151,6 +151,7 @@ print(sourcer.retrieve_metadata(pretty_json=True))
         "source_video_framerate": 60.0,
         "source_video_pixfmt": "yuv420p",
         "source_video_decoder": "h264",
+        "source_video_profile": "High",
         "source_video_sar": [
           1,
           1
@@ -163,15 +164,45 @@ print(sourcer.retrieve_metadata(pretty_json=True))
         "source_video_color_space": "",
         "source_video_color_primaries": "",
         "source_video_color_transfer": "",
+        "source_video_field_order": "progressive",
         "source_duration_sec": 10.0,
         "source_start_sec": 0.0,
         "approx_video_nframes": 600,
+        "source_bitrate": "837k",
         "source_video_bitrate": "832k",
         "source_audio_bitrate": "",
         "source_audio_samplerate": "",
+        "source_audio_channel_layout": "",
+        "source_audio_sample_fmt": "",
         "source_has_video": true,
         "source_has_audio": false,
-        "source_has_image_sequence": false
+        "source_audio_streams": 0,
+        "source_has_image_sequence": false,
+        "source_tags": {
+          "major_brand": "isom",
+          "minor_version": "512",
+          "compatible_brands": "isomiso2avc1mp41"
+        },
+        "source_chapters": [],
+        "source_programs": [],
+        "source_streams": [
+          {
+            "index": 0,
+            "id": "0x1",
+            "type": "video",
+            "codec": "h264",
+            "profile": "High",
+            "language": "und",
+            "start_sec": null,
+            "tbn": 15360.0,
+            "disposition": [
+              "default"
+            ],
+            "tags": {
+              "handler_name": "VideoHandler"
+            }
+          }
+        ]
       }
       ```
 

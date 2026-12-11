@@ -152,23 +152,33 @@ decoder.terminate()
     |`"source_video_framerate"`|`float`| Direct |
     |`"source_video_pixfmt"`|`string`| Direct |
     |`"source_video_decoder"`|`string`| Direct |
+    |`"source_video_profile"`|`string`| None |
     |`"source_video_sar"`|`list of integers` _e.g. `[4,3]`_| None |
     |`"source_video_dar"`|`list of integers` _e.g. `[16,9]`_| None |
     |`"source_video_color_range"`|`string`| None |
     |`"source_video_color_space"`|`string`| None |
     |`"source_video_color_primaries"`|`string`| None |
     |`"source_video_color_transfer"`|`string`| None |
+    |`"source_video_field_order"`|`string`| None |
     |`"source_duration_sec"`|`float`| None |
     |`"source_start_sec"`|`float`| None |
     |`"approx_video_nframes"`|`integer`| Direct |
+    |`"source_bitrate"`|`string`| None |
     |`"source_video_bitrate"`|`string`| None |
     |`"source_audio_bitrate"`|`string`| None |
     |`"source_audio_samplerate"`|`string`| None |
+    |`"source_audio_channel_layout"`|`string`| None |
+    |`"source_audio_sample_fmt"`|`string`| None |
     |`"source_has_video"`|`bool`| Direct |
     |`"source_video_streams"`|`integer`| None |
     |`"source_video_attached_pics"`|`list of integers`| None |
     |`"source_has_audio"`|`bool`| None |
+    |`"source_audio_streams"`|`integer`| None |
     |`"source_has_image_sequence"`|`bool`| Direct |
+    |`"source_tags"`|`dictionary`| None |
+    |`"source_chapters"`|`list of dictionaries`| None |
+    |`"source_programs"`|`list of dictionaries`| None |
+    |`"source_streams"`|`list of dictionaries`| None |
     |`"ffdecoder_operational_mode"`|`str`| None |
     |`"output_frames_pixfmt"`|`str`| Direct |
 
