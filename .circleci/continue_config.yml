@@ -1,0 +1,86 @@
+# Copyright (c) 2019 Abhishek Thakur(@abhiTronix) <abhi.una12@gmail.com>
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#    http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+version: 2.1
+
+orbs:
+  win: circleci/windows@5.1.1
+
+parameters:
+  run-tests:
+    type: boolean
+    default: false
+
+jobs:
+  test-windows:
+    parameters:
+      python-package:
+        type: string
+    executor:
+      name: win/server-2022
+    steps:
+      - checkout
+
+      # Install specific Python version on CircleCI Windows VM via Chocolatey
+      - run:
+          name: Install << parameters.python-package >>
+          command: |
+            choco install << parameters.python-package >> -y --no-progress
+            refreshenv
+
+      - restore_cache:
+          keys:
+            - pip-cache-v1-<< parameters.python-package >>-{{ checksum "pyproject.toml" }}
+
+      - run:
+          name: Install Dependencies
+          command: |
+            python --version
+            python -m pip install --upgrade pip wheel numpy
+            python -m pip install --upgrade . vidgear[core] opencv-python-headless pytest pytest-cov codecov-cli
+
+      - save_cache:
+          key: pip-cache-v1-<< parameters.python-package >>-{{ checksum "pyproject.toml" }}
+          paths:
+            - C:\Users\circleci\AppData\Local\pip\Cache
+
+      # Run bash script using Git Bash
+      - run:
+          name: Prepare Dataset
+          shell: bash.exe
+          command: bash scripts/bash/prepare_dataset.sh
+
+      - run:
+          name: Run Tests
+          command: python -m pytest --verbose --capture=no --cov-report=term-missing --cov-report=xml --cov=deffcode tests/
+
+      - run:
+          name: Upload Coverage
+          command: |
+            codecovcli --verbose upload-process `
+              --disable-search `
+              -t $env:CODECOV_TOKEN `
+              -n "windows-<< parameters.python-package >>-$env:CIRCLE_BUILD_NUM" `
+              -F "windows-<< parameters.python-package >>" `
+              -f coverage.xml
+
+workflows:
+  windows-test-matrix:
+    when: << pipeline.parameters.run-tests >>
+    jobs:
+      - test-windows:
+          name: << matrix.python-package >>
+          matrix:
+            parameters:
+              python-package: ["python311", "python312", "python313", "python314"]
