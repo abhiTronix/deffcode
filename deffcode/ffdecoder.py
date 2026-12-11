@@ -449,6 +449,12 @@ class FFdecoder:
                     transfer
                 )
             )
+            field_order = self.__sourcer_metadata["source_video_field_order"]
+            field_order not in ("", "progressive") and logger.warning(
+                "Source is interlaced (`{}`), so frames will show combing. Use `-vf bwdif=mode=send_frame` to deinterlace it.".format(
+                    field_order
+                )
+            )
         # store as metadata
         self.__missing_prop["ffdecoder_operational_mode"] = self.__supported_opmodes[self.__opmode]
 
