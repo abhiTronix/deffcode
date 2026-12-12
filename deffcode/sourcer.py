@@ -52,6 +52,29 @@ logger.propagate = False
 logger.addHandler(logger_handler())
 logger.setLevel(logging.DEBUG)
 
+# stream dispositions as FFmpeg prints them, named as in its `-dispositions` list
+DISPOSITIONS = {
+    "default",
+    "dub",
+    "original",
+    "comment",
+    "lyrics",
+    "karaoke",
+    "forced",
+    "hearing_impaired",
+    "visual_impaired",
+    "clean_effects",
+    "attached_pic",
+    "timed_thumbnails",
+    "non_diegetic",
+    "captions",
+    "descriptions",
+    "metadata",
+    "dependent",
+    "still_image",
+    "multilayer",
+}
+
 
 class Sourcer:
     """
@@ -857,7 +880,7 @@ class Sourcer:
             elif text == "No Program":
                 program = None
             elif stream := re.match(
-                r"Stream #\d+:(\d+)(?:\[(\w+)\])?(?:\(([^)]+)\))?:\s(\w+):\s([\w-]+)(?:\s\(([^()/]+)\))?",
+                r"Stream #\d+:(\d+)(?:\[(\w+)\])?(?:\(([^)]+)\))?(?:,[^:]*)?:\s(\w+):\s([\w-]+)(?:\s\(([^()/]+)\))?",
                 text,
             ):
                 index = int(stream[1])
@@ -882,8 +905,11 @@ class Sourcer:
                         "language": stream[3] or "",
                         "start_sec": float(start[1]) if start else None,
                         "tbn": float(tbn[1]) * (1000 if tbn[2] else 1) if tbn else None,
+                        # skip decoder names, e.g. `(srt)` in `Subtitle: subrip (srt) (default)`
                         "disposition": [
-                            re.sub(r"[ -]", "_", x) for x in re.findall(r"\(([^)]+)\)", trailing)
+                            d
+                            for x in re.findall(r"\(([^)]+)\)", trailing)
+                            if (d := re.sub(r"[ -]", "_", x)) in DISPOSITIONS
                         ],
                         "tags": owner,
                     }
