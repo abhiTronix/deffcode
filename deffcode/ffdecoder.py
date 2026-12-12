@@ -591,6 +591,8 @@ class FFdecoder:
                 if "rgb24" in supported_pixfmts and self.__frame_format != "null"
                 else self.__sourcer_metadata["source_video_pixfmt"]
             )
+            # without `-pix_fmt` ("null"), FFmpeg outputs YUV frames as-is, so read them whole
+            yuv_whole = self.__cv_patch or self.__extract_luma or self.__frame_format == "null"
             # filters' output pixel-format, with its depth and bpp (`0` if none or unsupported)
             out_pixfmt = self.__sourcer_metadata.get("output_frames_pixfmt", "")
             depth, bpp = next(
@@ -619,7 +621,7 @@ class FFdecoder:
                     and bpp % (8 * depth) == 0
                 )
                 # or YUV frames are expected anyway
-                or ((self.__cv_patch or self.__extract_luma) and _yuv_samples_per_pixel(out_pixfmt))
+                or (yuv_whole and _yuv_samples_per_pixel(out_pixfmt))
             ):
                 # assign if valid and supported
                 rawframe_pixfmt = out_pixfmt.strip()
@@ -658,11 +660,7 @@ class FFdecoder:
                 rawframesbpp // self.__raw_frame_depth if self.__raw_frame_depth else 0
             )
             # planar/semi-planar YUV frames are patched as whole, with actual size and dtype
-            self.__raw_frame_yuv_ratio = (
-                _yuv_samples_per_pixel(rawframe_pixfmt)
-                if self.__cv_patch or self.__extract_luma
-                else 0
-            )
+            self.__raw_frame_yuv_ratio = _yuv_samples_per_pixel(rawframe_pixfmt) if yuv_whole else 0
             if self.__raw_frame_yuv_ratio:
                 # bits per sample (e.g. `10` for `yuv420p10le`), with `-pix_fmts` bpp sans padding
                 self.__raw_frame_dtype = np.dtype(
@@ -920,7 +918,7 @@ class FFdecoder:
                     self.__raw_frame_depth,
                 )
             )[:, :, 0]
-        elif self.__raw_frame_yuv_ratio and self.__cv_patch:
+        elif self.__raw_frame_yuv_ratio:
             # reconstruct exclusive YUV formats frames (stacked planes) for OpenCV APIs
             frame = frame.reshape(-1, self.__raw_frame_resolution[0])
         else:
