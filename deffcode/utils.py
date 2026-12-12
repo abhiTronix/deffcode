@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,39 @@ from colorlog import ColoredFormatter
 
 # import internal packages
 from .version import __version__
+
+
+def strip_url_credentials(text: str) -> str:
+    """
+    ## strip_url_credentials
+
+    Removes credentials (`user:pass@`) from every URL in the given text.
+
+    Parameters:
+        text (string): text that may contain URLs
+
+    **Returns:** The text without URL credentials.
+    """
+    # `?`/`#` excluded too, so an `@` in a query string never swallows the host
+    return re.sub(r"://[^\s/@?#]+@", "://", text)
+
+
+def redact_url_credentials(record: logging.LogRecord) -> bool:
+    """
+    ## redact_url_credentials
+
+    Logging filter that removes URL credentials (`user:pass@`) from every log message.
+
+    Parameters:
+        record (logging.LogRecord): the log record to redact
+
+    **Returns:** Always `True`, so the record is still logged.
+    """
+    message = record.getMessage()
+    redacted = strip_url_credentials(message)
+    if redacted != message:
+        record.msg, record.args = redacted, None
+    return True
 
 
 def logger_handler() -> logging.Handler:
@@ -76,6 +110,8 @@ def logger_handler() -> logging.Handler:
             )
 
     handler.setFormatter(formatter)
+    # never log URL credentials, in console or file mode
+    handler.addFilter(redact_url_credentials)
     return handler
 
 
