@@ -380,21 +380,11 @@ sourcer = Sourcer("foo.mp4", source_demuxer="dshow").probe_stream()
 
 This parameter can be used to manually assigns the system _file-path/directory_ where the custom or downloaded FFmpeg executable is located.
 
-??? info "Behavior on Windows :fontawesome-brands-windows:"
-    
-    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter on Windows machine, then Sourcer API will ==automatically attempt to download and extract suitable Static FFmpeg binaries at suitable location on your windows machine==. More information can be found [here ➶](../../installation/ffmpeg_install/#a-auto-installation).
+!!! danger "Breaking change in DeFFcode `v0.3.1`: FFmpeg is no longer auto-downloaded on Windows :fontawesome-brands-windows:"
 
-    ??? question "How to change FFmpeg Static Binaries download directory?"
+    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then Sourcer API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation).
 
-        You can use [`-ffmpeg_download_path`](#exclusive-parameters) exclusive parameter in Sourcer API to set the custom directory for downloading FFmpeg Static Binaries during the [Auto-Installation](../../installation/ffmpeg_install/#a-auto-installation) step on Windows Machines. If this parameter is not altered, then these binaries will auto-save to the default temporary directory (for e.g. `C:/User/temp`) on your windows machine. It can be used as follows in Sourcer API:
-
-        ```python
-        # # define suitable parameter to download at "C:/User/foo/foo1"
-        sourcer_params = {"-ffmpeg_download_path": "C:/User/foo/foo1"}
-
-        # initialize the sourcer
-        Sourcer("foo.mp4", verbose=True, **sourcer_params).probe_stream()
-        ```
+    The [`-ffmpeg_download_path`](#exclusive-parameters) parameter is deprecated, and ignored with a warning.
 
 !!! warning "If binaries were not found at the manually specified path, DeFFcode APIs will throw **RuntimeError**!"
 
@@ -475,11 +465,9 @@ These parameters are discussed below:
 
 &ensp;
 
-* **`-ffmpeg_download_path`** _(string)_: sets the custom directory for downloading FFmpeg Static Binaries in Compression Mode, during the [Auto-Installation](../../installation/ffmpeg_install/#a-auto-installation) on Windows Machines Only. If this parameter is not altered, then these binaries will auto-save to the default temporary directory (for e.g. `C:/User/temp`) on your windows machine. It can be used as follows: 
+* **`-ffmpeg_download_path`** _(string)_: **Deprecated.** This parameter used to set the custom directory for auto-downloading FFmpeg Static Binaries on Windows Machines.
 
-    ```python
-    sourcer_params = {"-ffmpeg_download_path": "C:/User/foo/foo1"} # will be saved to "C:/User/foo/foo1"
-    ```
+    !!! warning "Deprecated in DeFFcode `v0.3.1`: `-ffmpeg_download_path` is ignored with a warning, since FFmpeg is no longer auto-downloaded on Windows. Install FFmpeg on the system `PATH`, or use the [`custom_ffmpeg`](#custom_ffmpeg) parameter instead. See [FFmpeg Installation ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation)."
 
 &ensp;
 

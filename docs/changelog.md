@@ -55,11 +55,24 @@ limitations under the License.
         * Added coverage for streams, tags, chapters, programs, profile, field order, audio layout/format and container bitrate parsing, and FFdecoder interlaced warning.
         * Added coverage for `fps` filter frame count and `frame_format="null"` YUV/NV frames, checking frames byte-for-byte against FFmpeg.
         * Added coverage for `-frames:v` with endless `-extra_outputs`, credential-free invalid source error, and debug-level/decoder-named stream headers.
+        * Removed FFmpeg auto-download tests; added coverage for the missing FFmpeg `RuntimeError` message and the ignored `-ffmpeg_download_path` parameter.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
         * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
         * Documented new profile, field order, bitrate, audio, stream, tag, chapter and program metadata keys.
         * Added DeFFcode `v0.3.1`+ and VidGear `v0.4.0`+ requirement warnings to WriteGear recipes consuming `YUV`/`NV12` frames.
+        * Windows FFmpeg installation doc now recommends WinGet, Chocolatey and Scoop, instead of auto-installation.
+        * Added breaking-change warnings for removed FFmpeg auto-download on Windows to FFmpeg installation, Sourcer and FFdecoder params docs.
+
+??? danger "Breaking Updates/Changes"
+    * **FFhelper:**
+        - [x] :skull_crossbones: **FFmpeg is no longer auto-downloaded on Windows** _(#98)_. With no `custom_ffmpeg`, DeFFcode APIs now use `ffmpeg` from the system `PATH`, as on Linux and MacOS, and raise `RuntimeError` if it is missing. Install FFmpeg with WinGet, Chocolatey or Scoop, or pass `custom_ffmpeg`. See [FFmpeg Installation](installation/ffmpeg_install.md#windows-ffmpeg-installation).
+        - [x] :warning: Removed `download_ffmpeg_binaries()`, `TimeoutHTTPAdapter` and `DEFAULT_TIMEOUT_REQUESTS`, and the `ffmpeg_download_path` parameter of `get_valid_ffmpeg_path()`.
+    * **Sourcer/FFdecoder:**
+        - [x] :warning: `-ffmpeg_download_path` is deprecated, and ignored with a logged warning.
+        - [x] :warning: Missing FFmpeg `RuntimeError` message now links to the FFmpeg installation doc.
+    * **Packaging:**
+        - [x] :warning: Removed `requests` and `tqdm` runtime dependencies _(only used by FFmpeg auto-download)_.
 
 ??? bug "Bug-fixes"
     - [x] **FFdecoder:**

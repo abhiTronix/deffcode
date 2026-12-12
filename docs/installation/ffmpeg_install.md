@@ -71,30 +71,42 @@ If DeFFcode APIs do not receive any input from the user on [**`custom_ffmpeg`**]
 
 ## :fontawesome-brands-windows: Windows FFmpeg Installation
 
-DeFFcode APIs supports **Auto-Installation** and **Manual Configuration** methods on Windows OS machines:
+!!! danger "Breaking change in DeFFcode `v0.3.1`: FFmpeg is no longer auto-downloaded on Windows"
 
-### A. Auto-Installation
+    DeFFcode APIs no longer download FFmpeg Static Binaries on Windows machines. They now use FFmpeg from the system `PATH`, or the binaries assigned through the [**`custom_ffmpeg`**](../reference/ffdecoder/params/#custom_ffmpeg) parameter, just like on Linux and MacOS machines. If neither is valid, then DeFFcode APIs will throw **RuntimeError**!
+
+    * Binaries auto-downloaded by older versions _(e.g. `C:\Temp\ffmpeg-static-win64-gpl\bin`)_ are no longer used automatically. Assign that folder to the `custom_ffmpeg` parameter, or install FFmpeg as explained below.
+    * The `-ffmpeg_download_path` parameter is deprecated, and ignored with a warning.
+
+DeFFcode APIs supports **Auto-Detection** and **Manual Configuration** methods on Windows OS machines:
+
+### A. Auto-Detection
 
 !!! quote "This is a recommended approach on Windows Machines"
 
-If DeFFcode APIs do not receive any input from the user on [**`custom_ffmpeg`**](../reference/ffdecoder/params/#custom_ffmpeg) parameter, then they try to **auto-generate** the required FFmpeg Static Binaries from our dedicated [**Github Server**](https://github.com/abhiTronix/FFmpeg-Builds) into the temporary directory(e.g. `C:\Temp`) of your machine on the Windows OS systems.
+If DeFFcode APIs do not receive any input from the user on [**`custom_ffmpeg`**](../reference/ffdecoder/params/#custom_ffmpeg) parameter, then they try to **auto-detect** the required FFmpeg installed binaries on the system `PATH` through a validation test that employs `subprocess` python module on the Windows OS systems.
 
+You can easily install FFmpeg on the system `PATH` of your Windows machine with any of these package managers:
 
-!!! danger "Active Internet connection is required while downloading required FFmpeg Static Binaries from our dedicated [**Github Server**](https://github.com/abhiTronix/FFmpeg-Builds) onto your :fontawesome-brands-windows: Windows machine."
+* **[WinGet](https://winstall.app/apps/Gyan.FFmpeg):**
 
-???+ warning "Important Information regarding Auto-Installation"
+    ```sh
+    winget install Gyan.FFmpeg
+    ```
 
-    * The files downloaded to a temporary directory (e.g. `C:\TEMP`), may get erased if your machine shutdowns/restarts in some cases.
+* **[Chocolatey](https://community.chocolatey.org/packages/ffmpeg):**
 
-    * You can also provide a custom save path for auto-downloading **FFmpeg Static Binaries** through exclusive [`-ffmpeg_download_path`](../reference/sourcer/params/#exclusive-parameters) attribute in Sourcer API.
+    ```sh
+    choco install ffmpeg
+    ```
 
-        ??? question "How to use  `-ffmpeg_download_path` attribute in FFdecoder API?"
-            
-            `-ffmpeg_download_path` is also available in FFdecoder API through the [`-custom_sourcer_params`](../reference/ffdecoder/params/#b-exclusive-parameters) attribute of its `ffparams` dictionary parameter.
+* **[Scoop](https://bjansen.github.io/scoop-apps/main/ffmpeg-shared/):**
 
-    * If binaries were found at the specified path, DeFFcode APIs automatically skips the Auto-Installation step.
+    ```sh
+    scoop install main/ffmpeg-shared
+    ```
 
-    * ==If the required FFmpeg static binary fails to download, extract, or validate during Auto-Installation, then DeFFcode APIs will exit with **RuntimeError**!==
+!!! tip "Open a new terminal after installing, so that the updated system `PATH` is picked up."
 
 
 ### B. Manual Configuration

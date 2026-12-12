@@ -525,21 +525,11 @@ decoder = FFdecoder("foo.mp4", frame_format="gray").formulate()
 
 This parameter can be used to manually assigns the system _file-path/directory_ where the custom or downloaded FFmpeg executable is located.
 
-??? info "Behavior on Windows :fontawesome-brands-windows:"
-    
-    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter on Windows machine, then FFdecoder API will ==automatically attempt to download and extract suitable Static FFmpeg binaries at suitable location on your windows machine==. More information can be found [here ➶](../../installation/ffmpeg_install/#a-auto-installation).
+!!! danger "Breaking change in DeFFcode `v0.3.1`: FFmpeg is no longer auto-downloaded on Windows :fontawesome-brands-windows:"
 
-    ??? question "How to change FFmpeg Static Binaries download directory?"
+    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then FFdecoder API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation).
 
-        You can use `-ffmpeg_download_path` _(via. [`-custom_sourcer_params`](#b-exclusive-parameters))_ exclusive parameter in FFdecoder API to set the custom directory for downloading FFmpeg Static Binaries during the [Auto-Installation](../../installation/ffmpeg_install/#a-auto-installation) step on Windows Machines. If this parameter is not altered, then these binaries will auto-save to the default temporary directory (for e.g. `C:/User/temp`) on your windows machine. It can be used as follows in FFdecoder API:
-
-        ```python
-        # # define suitable parameter to download at "C:/User/foo/foo1"
-        ffparams = {"-custom_sourcer_params": {"-ffmpeg_download_path": "C:/User/foo/foo1"}}
-
-        # initialize and formulate the decoder
-        FFdecoder("foo.mp4", verbose=True, **ffparams).formulate()
-        ```
+    The `-ffmpeg_download_path` parameter is deprecated, and ignored with a warning.
 
 !!! warning "If binaries were not found at the manually specified path, DeFFcode APIs will throw **RuntimeError**!"
 
@@ -750,7 +740,7 @@ These parameters are discussed below:
     
     ```python
     # define suitable parameter meant for `sourcer_params`
-    ffparams = {"-custom_sourcer_params": {"-ffmpeg_download_path": "C:/User/foo/foo1"}}
+    ffparams = {"-custom_sourcer_params": {"-force_validate_source": True}}
     ```
 
 &ensp;
