@@ -53,15 +53,24 @@ limitations under the License.
         * Video/audio stream counts and cover art indexes now come from a single banner parse, shared with `source_streams`.
     - [x] **Tests:**
         * Added coverage for streams, tags, chapters, programs, profile, field order, audio layout/format and container bitrate parsing, and FFdecoder interlaced warning.
+        * Added coverage for `fps` filter frame count and `frame_format="null"` YUV/NV frames, checking frames byte-for-byte against FFmpeg.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
         * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
         * Documented new profile, field order, bitrate, audio, stream, tag, chapter and program metadata keys.
+        * Added DeFFcode `v0.3.1`+ and VidGear `v0.4.0`+ requirement warnings to WriteGear recipes consuming `YUV`/`NV12` frames.
 
 ??? bug "Bug-fixes"
+    - [x] **FFdecoder:**
+        * Fixed frames cut off at source's `approx_video_nframes` with filters adding frames _(e.g. `fps=60`, `setpts=2*PTS`)_ and NUT files _(last frame dropped)_: frames are now read until FFmpeg ends, or `-frames:v` stops it.
+        * Fixed `frame_format="null"` with YUV/NV output _(e.g. `-vf format=nv12`)_ yielding two frames per array and wrong `output_frames_pixfmt`: such frames are now patched whole, as with `-enforce_cv_patch`.
+    - [x] **Sourcer:**
+        * Invalid source error now includes FFmpeg's own error _(e.g. `Unrecognized option 'vsync'.`)_.
     - [x] **CI:**
         * Fixed Linux CI matrix testing system Python `3.12` in every job: `sudo pip`/`sudo pytest` bypassed `setup-python`'s interpreter.
     - [x] **Docs:**
+        * Fixed hardware-acceleration recipes _(#90)_: missing commas, `-vsync` _(removed in FFmpeg master)_ replaced with `-fps_mode passthrough`, `crop` moved after `hwdownload` _(no-op on GPU frames)_ with NVENC-sized `320x180`, and `writer.release()` for OpenCV's VideoWriter.
+        * Fixed WriteGear `YUV` frames recipe yielding two frames per array: now uses `-enforce_cv_patch`.
         * Fixed 56 broken cross-page anchors: API reference now renders from canonical `deffcode.ffdecoder.FFdecoder`/`deffcode.sourcer.Sourcer` paths; fixed stale docstring, `frame_format`, exclusive-parameters and recipe fragments.
 
 ## v0.3.0 (2026-11-10) :material-new-box:
