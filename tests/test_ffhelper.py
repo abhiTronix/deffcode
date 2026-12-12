@@ -23,16 +23,13 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 import tempfile
 
 import pytest
-import requests
 
 from deffcode import ffhelper
 from deffcode.ffhelper import (
     check_sp_output,
-    download_ffmpeg_binaries,
     extract_device_n_demuxer,
     get_supported_demuxers,
     get_valid_ffmpeg_path,
@@ -57,42 +54,10 @@ logger.addHandler(logger_handler())
 logger.setLevel(logging.DEBUG)
 
 
-test_data = [
-    (
-        os.path.join(tempfile.gettempdir(), "temp_ffmpeg"),
-        "win32" if is_windows else "",
-    ),
-    (
-        os.path.join(tempfile.gettempdir(), "temp_ffmpeg"),
-        "win64" if is_windows else "",
-    ),
-    ("wrong_test_path", "wrong_bit"),
-]
-
-
-@pytest.mark.parametrize("paths, os_bit", test_data)
-def test_ffmpeg_binaries_download(paths: str, os_bit: str) -> None:
-    """
-    Testing Static FFmpeg auto-download on Windows OS
-    """
-    file_path = ""
-    try:
-        file_path = download_ffmpeg_binaries(path=paths, os_windows=is_windows, os_bit=os_bit)
-        if file_path:
-            logger.debug("FFmpeg Binary path: {}".format(file_path))
-            assert os.path.isfile(file_path), "FFmpeg download failed!"
-            shutil.rmtree(os.path.abspath(os.path.join(file_path, "../..")))
-    except Exception as e:
-        if paths == "wrong_test_path" or os_bit == "wrong_bit":
-            pass
-        else:
-            pytest.fail(str(e))
-
-
 @pytest.mark.parametrize("paths", ["wrong_test_path", return_static_ffmpeg()])
 def test_validate_ffmpeg(paths: str) -> None:
     """
-    Testing downloaded FFmpeg Static binaries validation on Windows OS
+    Testing FFmpeg Static binaries validation
     """
     try:
         output = validate_ffmpeg(paths, verbose=True)
@@ -105,41 +70,23 @@ def test_validate_ffmpeg(paths: str) -> None:
             pytest.fail(str(e))
 
 
-test_data = [
-    ("", "", True),
-    ("wrong_test_path", "", False),
-    ("", "wrong_test_path", False),
-    ("", os.path.join(tempfile.gettempdir(), "temp_ffmpeg"), True),
-    (return_static_ffmpeg(), "", True),
-    (os.path.dirname(return_static_ffmpeg()), "", True),
-]
-
-
-@pytest.mark.parametrize("paths, ffmpeg_download_paths, results", test_data)
-def test_get_valid_ffmpeg_path(paths: str, ffmpeg_download_paths: str, results: bool) -> None:
+@pytest.mark.parametrize(
+    "paths, results",
+    [
+        ("", True),  # system `PATH` (on every OS)
+        ("wrong_test_path", False),
+        (return_static_ffmpeg(), True),
+        (os.path.dirname(return_static_ffmpeg()), True),
+    ],
+)
+def test_get_valid_ffmpeg_path(paths: str, results: bool) -> None:
     """
-    Testing FFmpeg excutables validation and correction:
+    Testing FFmpeg excutables validation and correction, without any auto-download.
     """
-    try:
-        output = get_valid_ffmpeg_path(
-            custom_ffmpeg=paths,
-            is_windows=is_windows,
-            ffmpeg_download_path=ffmpeg_download_paths,
-            verbose=True,
-        )
-        if not (paths == "wrong_test_path" or ffmpeg_download_paths == "wrong_test_path"):
-            assert bool(output) == results, (
-                "FFmpeg excutables validation and correction Test failed at path: {} and FFmpeg ffmpeg_download_paths: {}".format(
-                    paths, ffmpeg_download_paths
-                )
-            )
-    except Exception as e:
-        if paths == "wrong_test_path" or ffmpeg_download_paths == "wrong_test_path":
-            pass
-        elif isinstance(e, requests.exceptions.Timeout):
-            logger.exceptions(str(e))
-        else:
-            pytest.fail(str(e))
+    output = get_valid_ffmpeg_path(custom_ffmpeg=paths, is_windows=is_windows, verbose=True)
+    assert bool(output) == results, "FFmpeg excutables validation Test failed at path: {}".format(
+        paths
+    )
 
 
 @pytest.mark.xfail(raises=Exception)

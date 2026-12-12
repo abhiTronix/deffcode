@@ -125,6 +125,29 @@ def test_invalid_source_error() -> None:
     assert "s3cret" not in str(e.value) and "rtsp://127.0.0.1:0/x" in str(e.value)
 
 
+def test_missing_ffmpeg_error() -> None:
+    """
+    Missing FFmpeg raises RuntimeError pointing to install docs (no auto-download on Windows)
+    """
+    with pytest.raises(RuntimeError, match="installation/ffmpeg_install"):
+        Sourcer(return_testvideo_path(), custom_ffmpeg="invalid_ffmpeg")
+
+
+def test_ffmpeg_download_path_deprecated(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Deprecated `-ffmpeg_download_path` is ignored with a warning, and never reaches FFmpeg
+    """
+    warnings: list[str] = []
+    monkeypatch.setattr(sourcer_module.logger, "warning", lambda msg, *a, **k: warnings.append(msg))
+    sourcer = Sourcer(
+        return_testvideo_path(),
+        custom_ffmpeg=return_static_ffmpeg(),
+        **{"-ffmpeg_download_path": "C:/foo"},
+    ).probe_stream()
+    assert sourcer.retrieve_metadata()["source_has_video"]
+    assert any("-ffmpeg_download_path" in w for w in warnings)
+
+
 @pytest.mark.parametrize(
     "source, default_stream_indexes, params",
     [
