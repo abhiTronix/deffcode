@@ -500,6 +500,8 @@ This parameter select the pixel format for output video frames _(such as `gray` 
 
     This feature allows users to manually skip `-pix_fmt` FFmpeg parameter in Decoding pipeline, essentially for using only `format` ffmpeg filter values instead, or even better let FFmpeg itself choose the best available output frame pixel-format for the given source.
 
+    !!! note "YUV/NV frames FFmpeg outputs this way _(e.g. with `-vf format=nv12`)_ are always patched whole, as with [`-enforce_cv_patch`](#b-exclusive-parameters)."
+
 
 **Data-Type:** String
 

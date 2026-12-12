@@ -464,7 +464,7 @@ In this example, we will decode video frames with different pixel formats from a
 
     !!! note "You can also use `yuv422p`(4:2:2 subsampling) or `yuv444p`(4:4:4 subsampling) instead for more higher dynamic ranges."
 
-    !!! alert "In WriteGear API, the support for `-input_pixfmt` attribute in `output_params` dictionary parameter was added in `v0.3.0`."
+    !!! warning "Consuming whole `YUV`/`NV12` frames requires DeFFcode `v0.3.1` or newer with VidGear `v0.4.0` or newer. Older WriteGear raises `Frames (...) don't match -input_pixfmt` error, and older FFdecoder yields two frames per array."
 
     ```python
     # import the necessary packages
@@ -472,8 +472,10 @@ In this example, we will decode video frames with different pixel formats from a
     from vidgear.gears import WriteGear
     import json
 
-    # initialize and formulate the decoder for YUV420 output
-    decoder = FFdecoder("foo.mp4", frame_format="yuv420p").formulate()
+    # initialize and formulate the decoder for whole YUV420 frames
+    decoder = FFdecoder(
+        "foo.mp4", frame_format="yuv420p", **{"-enforce_cv_patch": True}
+    ).formulate()
 
     # retrieve framerate from source JSON Metadata and pass it as 
     # `-input_framerate` parameter for controlled framerate

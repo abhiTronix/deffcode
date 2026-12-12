@@ -110,7 +110,7 @@ import cv2
 # define suitable FFmpeg parameter
 ffparams = {
     "-vcodec": "h264_cuvid",  # use H.264 CUVID Video-decoder
-    "-enforce_cv_patch": True # enable OpenCV patch for YUV(YUV420p) frames
+    "-enforce_cv_patch": True,  # enable OpenCV patch for YUV(YUV420p) frames
 }
 
 # initialize and formulate the decoder with `foo.mp4` source
@@ -158,7 +158,7 @@ decoder.terminate()
     **Please note that following recipe explicitly assumes:**
 
     - You're running :fontawesome-brands-linux: Linux operating system with a [**supported NVIDIA GPU**](https://developer.nvidia.com/nvidia-video-codec-sdk).
-    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites)
+    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites) On FFmpeg older than 5.1, replace `"-fps_mode": "passthrough"` with `"-vsync", "0"` at the start of `-ffprefixes`.
 
         ??? danger "Verifying NVDEC/CUDA support in FFmpeg"
 
@@ -207,10 +207,9 @@ import cv2
 # define suitable FFmpeg parameter
 ffparams = {
     "-vcodec": None,  # skip source decoder and let FFmpeg chose
-    "-enforce_cv_patch": True # enable OpenCV patch for YUV(NV12) frames
+    "-enforce_cv_patch": True,  # enable OpenCV patch for YUV(NV12) frames
+    "-fps_mode": "passthrough",  # prevent duplicate frames (FFmpeg 5.1+)
     "-ffprefixes": [
-        "-vsync",
-        "0",  # prevent duplicate frames
         "-hwaccel",
         "cuda",  # accelerator
         "-hwaccel_output_format",

@@ -116,7 +116,7 @@ We'll discuss its Hardware-Accelerated Video Transcoding capabilities using thes
     **Please note that following recipe explicitly assumes:**
 
     - You're running :fontawesome-brands-linux: Linux operating system with a [**supported NVIDIA GPU**](https://developer.nvidia.com/nvidia-video-codec-sdk).
-    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites)
+    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites) On FFmpeg older than 5.1, replace `"-fps_mode": "passthrough"` with `"-vsync", "0"` at the start of `-ffprefixes`.
 
         ??? danger "Verifying NVDEC/CUDA support in FFmpeg"
 
@@ -165,8 +165,8 @@ We'll discuss its Hardware-Accelerated Video Transcoding capabilities using thes
 In this example, we will be: 
 
 1. Using Nvidia's **CUDA Internal hwaccel Video decoder(`cuda`)** in FFdecoder API to automatically detect best NV-accelerated video codec and keeping video frames in GPU memory _(for applying hardware filters)_ for achieving GPU-accelerated decoding of a given video file _(say `foo.mp4`)_.
-2. Scaling and Cropping decoded frames in GPU memory.
-3. Downloading decoded frames into system memory as patched **NV12** frames.
+2. Scaling decoded frames in GPU memory.
+3. Downloading decoded frames into system memory as patched **NV12** frames, and cropping them.
 4. Converting **NV12** frames into **BGR** pixel-format using OpenCV's `cvtcolor` method.
 5. Encoding **BGR** frames with OpenCV's VideoWriter API.
 
@@ -185,10 +185,9 @@ import cv2
 # define suitable FFmpeg parameter
 ffparams = {
     "-vcodec": None,  # skip source decoder and let FFmpeg chose
-    "-enforce_cv_patch": True # enable OpenCV patch for YUV(NV12) frames
+    "-enforce_cv_patch": True,  # enable OpenCV patch for YUV(NV12) frames
+    "-fps_mode": "passthrough",  # prevent duplicate frames (FFmpeg 5.1+)
     "-ffprefixes": [
-        "-vsync",
-        "0",  # prevent duplicate frames
         "-hwaccel",
         "cuda",  # accelerator
         "-hwaccel_output_format",
@@ -197,9 +196,9 @@ ffparams = {
     "-custom_resolution": "null",  # discard source `-custom_resolution`
     "-framerate": "null",  # discard source `-framerate`
     "-vf": "scale_cuda=640:360," # scale to 640x360 in GPU memory
-    + "crop=80:60:200:100," # crop a 80×60 section from position (200, 100) in GPU memory
     + "hwdownload,"  # download hardware frames to system memory
-    + "format=nv12",  # convert downloaded frames to NV12 pixel format
+    + "format=nv12,"  # convert downloaded frames to NV12 pixel format
+    + "crop=320:180:160:90",  # crop a 320×180 section from position (160, 90)
 }
 
 # initialize and formulate the decoder with `foo.mp4` source
@@ -244,7 +243,7 @@ cv2.destroyAllWindows()
 decoder.terminate()
 
 # safely close writer
-writer.close()
+writer.release()
 ```
 
 &nbsp;
@@ -265,7 +264,7 @@ writer.close()
     **Please note that following recipe explicitly assumes:**
 
     - You're running :fontawesome-brands-linux: Linux operating system with a [**supported NVIDIA GPU**](https://developer.nvidia.com/nvidia-video-codec-sdk).
-    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites)
+    - You're using FFmpeg 4.4 or newer, configured with at least ` --enable-nonfree --enable-cuda-nvcc --enable-libnpp  --enable-cuvid --enable-nvenc` configuration flags during compilation. For compilation follow [these instructions ➶](https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/#prerequisites) On FFmpeg older than 5.1, replace `"-fps_mode": "passthrough"` with `"-vsync", "0"` at the start of `-ffprefixes`.
 
         ??? danger "Verifying NVDEC/CUDA support in FFmpeg"
 
@@ -320,8 +319,8 @@ writer.close()
     In this example, we will be: 
     
     1. Using Nvidia's **CUDA Internal hwaccel Video decoder(`cuda`)** in FFdecoder API to automatically detect best NV-accelerated video codec and keeping video frames in GPU memory _(for applying hardware filters)_ for achieving GPU-accelerated decoding of a given video file _(say `foo.mp4`)_.
-    2. Scaling and Cropping decoded frames in GPU memory.
-    3. Downloading decoded frames into system memory as patched **NV12** frames.
+    2. Scaling decoded frames in GPU memory.
+    3. Downloading decoded frames into system memory as patched **NV12** frames, and cropping them.
     4. Converting patched **NV12** frames into **BGR** pixel-format using OpenCV's `cvtcolor` method.
     4. Encoding **BGR** frames with WriteGear API using Nvidia's Hardware accelerated **H.264 NVENC Video-encoder(`h264_nvenc`)** into lossless video file in the GPU memory. 
         
@@ -336,10 +335,9 @@ writer.close()
     # define suitable FFmpeg parameter
     ffparams = {
         "-vcodec": None,  # skip source decoder and let FFmpeg chose
-        "-enforce_cv_patch": True # enable OpenCV patch for YUV(NV12) frames
+        "-enforce_cv_patch": True,  # enable OpenCV patch for YUV(NV12) frames
+        "-fps_mode": "passthrough",  # prevent duplicate frames (FFmpeg 5.1+)
         "-ffprefixes": [
-            "-vsync",
-            "0",  # prevent duplicate frames
             "-hwaccel",
             "cuda",  # accelerator
             "-hwaccel_output_format",
@@ -348,9 +346,9 @@ writer.close()
         "-custom_resolution": "null",  # discard source `-custom_resolution`
         "-framerate": "null",  # discard source `-framerate`
         "-vf": "scale_cuda=640:360,"  # scale to 640x360 in GPU memory
-        + "crop=80:60:200:100," # crop a 80×60 section from position (200, 100) in GPU memory
         + "hwdownload,"  # download hardware frames to system memory
-        + "format=nv12",  # convert downloaded frames to NV12 pixel format
+        + "format=nv12,"  # convert downloaded frames to NV12 pixel format
+        + "crop=320:180:160:90",  # crop a 320×180 section from position (160, 90)
     }
 
     # initialize and formulate the decoder with `foo.mp4` source
@@ -403,9 +401,11 @@ writer.close()
     In this example, we will be: 
 
     1. Using Nvidia's **CUDA Internal hwaccel Video decoder(`cuda`)** in FFdecoder API to automatically detect best NV-accelerated video codec and keeping video frames in GPU memory _(for applying hardware filters)_ for achieving GPU-accelerated decoding of a given video file _(say `foo.mp4`)_.
-    2. Scaling and Cropping decoded frames in GPU memory.
-    3. Downloading decoded frames into system memory as **NV12** frames.
+    2. Scaling decoded frames in GPU memory.
+    3. Downloading decoded frames into system memory as **NV12** frames, and cropping them.
     4. Encoding **NV12** frames directly with WriteGear API using Nvidia's Hardware accelerated **H.264 NVENC Video-encoder(`h264_nvenc`)** into lossless video file in the GPU memory. 
+
+    !!! warning "Consuming whole `YUV`/`NV12` frames requires DeFFcode `v0.3.1` or newer with VidGear `v0.4.0` or newer. Older WriteGear raises `Frames (...) don't match -input_pixfmt` error, and older FFdecoder yields two frames per array."
 
     ```python
     # import the necessary packages
@@ -417,9 +417,8 @@ writer.close()
     # define suitable FFmpeg parameter
     ffparams = {
         "-vcodec": None,  # skip source decoder and let FFmpeg chose
+        "-fps_mode": "passthrough",  # prevent duplicate frames (FFmpeg 5.1+)
         "-ffprefixes": [
-            "-vsync",
-            "0",  # prevent duplicate frames
             "-hwaccel",
             "cuda",  # accelerator
             "-hwaccel_output_format",
@@ -428,9 +427,9 @@ writer.close()
         "-custom_resolution": "null",  # discard source `-custom_resolution`
         "-framerate": "null",  # discard source `-framerate`
         "-vf": "scale_cuda=640:360,"  # scale to 640x360 in GPU memory
-        + "crop=80:60:200:100,"  # crop a 80×60 section from position (200, 100) in GPU memory
         + "hwdownload,"  # download hardware frames to system memory
-        + "format=nv12",  # convert downloaded frames to NV12 pixel format
+        + "format=nv12,"  # convert downloaded frames to NV12 pixel format
+        + "crop=320:180:160:90",  # crop a 320×180 section from position (160, 90)
     }
 
     # initialize and formulate the decoder with `foo.mp4` source
