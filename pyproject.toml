@@ -36,9 +36,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy",
-    "requests",
     "colorlog",
-    "tqdm",
 ]
 dynamic = ["version", "readme"]
 
