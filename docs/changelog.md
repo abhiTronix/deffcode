@@ -20,7 +20,7 @@ limitations under the License.
 
 # Release Notes
 
-## v0.3.1 (In Progress)
+## v0.3.1 (2026-12-12) :material-new-box:
 
 ???+ new "New Features"
     - [x] **Sourcer:**
@@ -42,10 +42,15 @@ limitations under the License.
         * Ruff pinned to `0.17.6` _(also in contribution guide)_, and runs lint/format checks as own step before tests.
         * Removed unused `six`, `codecov` and `cython` pip installs from CI.
         * CircleCI Windows pipeline now installs FFmpeg on system `PATH` via Chocolatey, since FFmpeg is no longer auto-downloaded on Windows _(#98)_.
+        * Azure macOS pipeline now installs brew dependencies from [Intelbrew](https://intelbrew.sh) bottles, with cached `homebrew/core` tap, since Homebrew no longer bottles for Intel macOS _(source builds timed out)_.
+        * Docs are now built with `--strict`, so zensical warnings _(missing images, unresolved references)_ fail the check.
+        * Bumped `codecov/codecov-action` to `v7`.
     - [x] **Maintenance:**
         * `check_links.sh` now validates `#fragment` anchors across pages.
         * Removed dead `ALTBINARIES_DATE` empty check from `prepare_dataset.sh`.
         * Pruned stale ruff per-file-ignores; package re-exports declared in `__all__`.
+        * Moved docs assets from `docs/overrides/assets` to `docs/assets` _(served paths unchanged)_.
+        * Bumped version to `0.3.1`.
     - [x] **Packaging:**
         * Added PEP 561 `py.typed` marker.
         * Switched to SPDX `license = "Apache-2.0"` _(requires `setuptools>=77`)_.
@@ -58,6 +63,7 @@ limitations under the License.
         * Added coverage for `-frames:v` with endless `-extra_outputs`, credential-free invalid source error, and debug-level/decoder-named stream headers.
         * Removed FFmpeg auto-download tests; added coverage for the missing FFmpeg `RuntimeError` message and the ignored `-ffmpeg_download_path` parameter.
         * Added coverage for URL credentials removal from logs, in console and `DEFFCODE_LOGFILE` modes, and from FFdecoder's verbose `Executing FFmpeg command` log over HTTP.
+        * Invalid source test now uses port `0`, so FFmpeg fails instantly on Windows instead of hitting subprocess timeout.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
         * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
@@ -66,6 +72,8 @@ limitations under the License.
         * Windows FFmpeg installation doc now recommends WinGet, Chocolatey and Scoop, instead of auto-installation.
         * Added breaking-change warnings for removed FFmpeg auto-download on Windows to FFmpeg installation, Sourcer and FFdecoder params docs.
         * Documented URL credentials removal from logs under `verbose` params, and added `strip_url_credentials`/`redact_url_credentials` to Utils reference.
+        * Noted frames stop at user-defined `-frames:v` count even if an extra output keeps FFmpeg running, in FFdecoder `-extra_outputs` docs.
+        * Updated docs announcement banner for v0.3.1 release.
 
 ??? danger "Breaking Updates/Changes"
     * **FFhelper:**
@@ -79,7 +87,7 @@ limitations under the License.
 
 ??? bug "Bug-fixes"
     - [x] **Utils:**
-        * Fixed verbose logs leaking URL credentials _(`user:pass@`)_, e.g. in FFdecoder's `Executing FFmpeg command` log _(#99)_: `logger_handler()` now removes them from every log message, in both console and `DEFFCODE_LOGFILE` modes, via new `strip_url_credentials()` and `redact_url_credentials()` helpers. Sourcer's invalid source error now uses the same helper, which also keeps the host when a `?`/`#` query has an `@`.
+        * Fixed verbose logs leaking URL credentials _(`user:pass@`)_, e.g. in FFdecoder's `Executing FFmpeg command` log _(#99)_: `logger_handler()` now removes them from every log message, in both console and `DEFFCODE_LOGFILE` modes, via new `strip_url_credentials()` and `redact_url_credentials()` helpers. Credentials are stripped up to the last `@` of the authority _(unencoded `@` in password)_, keeping the host when a path or `?`/`#` query has an `@`, and from `logger.exception()` traceback text too. Sourcer's invalid source error now uses the same helper.
     - [x] **FFdecoder:**
         * Fixed frames cut off at source's `approx_video_nframes` with filters adding frames _(e.g. `fps=60`, `setpts=2*PTS`)_ and NUT files _(last frame dropped)_: frames are now read until FFmpeg ends, or user-defined `-frames:v` count is reached _(even if `-extra_outputs` keeps FFmpeg running)_.
         * Fixed `frame_format="null"` with YUV/NV output _(e.g. `-vf format=nv12`)_ yielding two frames per array and wrong `output_frames_pixfmt`: such frames are now patched whole, as with `-enforce_cv_patch`.
@@ -88,6 +96,7 @@ limitations under the License.
         * Fixed `source_streams` dropping streams with debug-level headers _(`-loglevel debug`)_, and listing decoder names _(e.g. `srt`)_ as `disposition` flags.
     - [x] **CI:**
         * Fixed Linux CI matrix testing system Python `3.12` in every job: `sudo pip`/`sudo pytest` bypassed `setup-python`'s interpreter.
+        * Fixed Azure Codecov upload's signature check silently failing: Codecov's PGP key now imported from `codecovsecops` keybase account _(`codecovsecurity` deleted)_.
     - [x] **Docs:**
         * Fixed hardware-acceleration recipes _(#90)_: missing commas, `-vsync` _(removed in FFmpeg master)_ replaced with `-fps_mode passthrough`, `crop` moved after `hwdownload` _(no-op on GPU frames)_ with NVENC-sized `320x180`, and `writer.release()` for OpenCV's VideoWriter.
         * Fixed WriteGear `YUV` frames recipe yielding two frames per array: now uses `-enforce_cv_patch`.
@@ -96,9 +105,21 @@ limitations under the License.
         * Fixed filtergraph recipes calling `WriteGear(output_filename=...)`, renamed `output` in VidGear `v0.3.0`.
         * Fixed 56 broken cross-page anchors: API reference now renders from canonical `deffcode.ffdecoder.FFdecoder`/`deffcode.sourcer.Sourcer` paths; fixed stale docstring, `frame_format`, exclusive-parameters and recipe fragments.
 
-## v0.3.0 (2026-11-10) :material-new-box:
+??? question "Pull Requests"
+    * PR #100
+    * PR #97
+    * PR #96
+    * PR #95
+    * PR #94
+    * PR #93
 
-???+ new "New Features"
+&nbsp;
+
+&nbsp;
+
+## v0.3.0 (2026-11-10)
+
+??? new "New Features"
     - [x] **Sourcer:**
         * Added `source_video_streams` metadata key, reporting the number of embedded video streams.
         * Added `source_video_attached_pics` metadata key, listing per-type indexes of cover art _(attached picture)_ streams.
