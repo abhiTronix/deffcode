@@ -71,6 +71,7 @@ limitations under the License.
     - [x] **Docs:**
         * Fixed hardware-acceleration recipes _(#90)_: missing commas, `-vsync` _(removed in FFmpeg master)_ replaced with `-fps_mode passthrough`, `crop` moved after `hwdownload` _(no-op on GPU frames)_ with NVENC-sized `320x180`, and `writer.release()` for OpenCV's VideoWriter.
         * Fixed WriteGear `YUV` frames recipe yielding two frames per array: now uses `-enforce_cv_patch`.
+        * Fixed filtergraph recipes calling `WriteGear(output_filename=...)`, renamed `output` in VidGear `v0.3.0`.
         * Fixed 56 broken cross-page anchors: API reference now renders from canonical `deffcode.ffdecoder.FFdecoder`/`deffcode.sourcer.Sourcer` paths; fixed stale docstring, `frame_format`, exclusive-parameters and recipe fragments.
 
 ## v0.3.0 (2026-11-10) :material-new-box:
