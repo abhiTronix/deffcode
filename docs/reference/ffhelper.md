@@ -28,10 +28,6 @@ limitations under the License.
 
 &nbsp;
 
-::: deffcode.ffhelper.download_ffmpeg_binaries
-
-&nbsp;
-
 ::: deffcode.ffhelper.validate_ffmpeg
 
 &nbsp;
