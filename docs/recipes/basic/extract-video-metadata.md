@@ -102,7 +102,7 @@ In this example we will probe all metadata information available within `foo.mp4
           "source_streams": [
             {"index": 0, "id": "0x1", "type": "video", "codec": "h264", "profile": "Main", "language": "und", "start_sec": null, "tbn": 12800.0, "disposition": ["default"], "tags": {"creation_time": "1970-01-01T00:00:00.000000Z", "handler_name": "VideoHandler", "vendor_id": "[0][0][0][0]"}},
             {"index": 1, "id": "0x2", "type": "audio", "codec": "aac", "profile": "LC", "language": "und", "start_sec": null, "tbn": null, "disposition": ["default"], "tags": {"creation_time": "1970-01-01T00:00:00.000000Z", "handler_name": "SoundHandler", "vendor_id": "[0][0][0][0]"}}
-          ],
+          ]
         }
         ```
 
@@ -138,7 +138,7 @@ Besides the selected video and audio stream, Sourcer API also reports every embe
 |`source_chapters`| Chapters as dictionaries with `start_sec`, `end_sec` and `tags` keys. |
 |`source_programs`| Programs _(e.g. MPEG-TS services)_ as dictionaries with `id`, `streams` _(absolute stream indexes)_ and `tags` keys. |
 
-!!! tip "`disposition` flags are named as in FFmpeg's `-dispositions` list, and `id`/`language` as FFmpeg reports them, so they can be reused in FFmpeg [stream specifiers](https://ffmpeg.org/ffmpeg.html#Stream-specifiers-1) _(e.g. `0:disp:default`, `0:i:0x100` or `0:m:language:eng`)_."
+!!! tip "`disposition` flags are named as in FFmpeg's `-dispositions` list, and `id`/`language` as FFmpeg reports them, so they can be reused in FFmpeg [stream specifiers](https://ffmpeg.org/ffmpeg.html#Stream-specifiers-1) _(e.g. `0:disp:default`, `0:i:0x100` or `0:m:language:eng`)_. The `disp:` specifier needs FFmpeg `7.1` or newer, so use the absolute `index` _(e.g. `0:1`)_ on older FFmpeg."
 
 In this example we will list all streams of a video file _(say `foo.mkv`)_, find its French audio stream, and probe that stream's channel layout and sample format by passing its per-type index to `default_stream_indexes` parameter of `probe_stream()` method:
 

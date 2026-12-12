@@ -352,7 +352,9 @@ metadata = Sourcer("foo.mkv").probe_stream().retrieve_metadata()
 chapter = next(c for c in metadata["source_chapters"] if c["tags"].get("title") == "Intro")
 
 # seek input to chapter start, and stop reading it at chapter end
-ffparams = {"-ffprefixes": ["-ss", str(chapter["start_sec"]), "-to", str(chapter["end_sec"])]}
+# (input `-ss`/`-to` are offsets from the source's start time, chapter bounds are timestamps)
+start, end = (chapter[k] - metadata["source_start_sec"] for k in ("start_sec", "end_sec"))
+ffparams = {"-ffprefixes": ["-ss", str(start), "-to", str(end)]}
 
 # initialize and formulate the decoder for BGR24 output
 decoder = FFdecoder("foo.mkv", frame_format="bgr24", **ffparams).formulate()

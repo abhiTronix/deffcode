@@ -731,6 +731,8 @@ These parameters are discussed below:
 
     !!! danger "If any extra output fails _(e.g. invalid path or unreachable server)_, FFmpeg aborts the **whole** pipeline including frame decoding. Use the `tee` muxer with `[onfail=ignore]` for fragile outputs."
 
+    !!! info "Frames reach Python until the rawvideo pipe ends, or user-defined `-frames:v` count is reached, even if an extra output _(e.g. a `tpad` filter or live stream)_ keeps FFmpeg running. Call `terminate()` to stop it."
+
     ```python
     # define suitable parameter
     ffparams = {
