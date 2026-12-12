@@ -1302,6 +1302,33 @@ def test_extra_outputs_early_terminate() -> None:
         remove_file_safe(side)
 
 
+def test_extra_outputs_frames_limit() -> None:
+    """
+    `-frames:v` must end iteration even when an endless side output keeps FFmpeg running
+    """
+    decoder = None
+    try:
+        decoder = FFdecoder(
+            return_testvideo_path(fmt="vo"),
+            custom_ffmpeg=return_static_ffmpeg(),
+            **{
+                "-frames:v": 10,
+                "-extra_outputs": [
+                    "-map",
+                    "0:v:0",
+                    "-vf",
+                    "tpad=stop_mode=clone:stop=-1",
+                    "-f",
+                    "null",
+                    "-",
+                ],
+            },
+        ).formulate()
+        assert sum(1 for _ in decoder.generateFrame()) == 10
+    finally:
+        decoder is not None and decoder.terminate()
+
+
 @pytest.mark.parametrize("value", ["foo", [["-map", "0"]], {"a": 1}])
 def test_extra_outputs_invalid(value: Any) -> None:
     """

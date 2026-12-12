@@ -114,6 +114,17 @@ def test_source(
             pytest.fail(str(e))
 
 
+def test_invalid_source_error() -> None:
+    """
+    Invalid source error carries FFmpeg's own error, without URL credentials
+    """
+    with pytest.raises(ValueError, match="FFmpeg says") as e:
+        Sourcer(
+            "rtsp://bob:s3cret@127.0.0.1:1/x", custom_ffmpeg=return_static_ffmpeg()
+        ).probe_stream()
+    assert "s3cret" not in str(e.value) and "rtsp://127.0.0.1:1/x" in str(e.value)
+
+
 @pytest.mark.parametrize(
     "source, default_stream_indexes, params",
     [
@@ -378,7 +389,8 @@ def test_banner_streams_parsing(monkeypatch: Any) -> None:
       title           : French dub
   No Program
   Stream #0:2(eng): Audio: pcm_s24le, 48000 Hz, 2 channels, s32 (24 bit), 2304 kb/s
-  Stream #0:3: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 300x300 [SAR 1:1 DAR 1:1], 90k tbr, 12800 tbn (attached pic)"""
+  Stream #0:3: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 300x300 [SAR 1:1 DAR 1:1], 90k tbr, 12800 tbn (attached pic)
+  Stream #0:4[0x2](und), 1, 1/1000: Subtitle: subrip (srt) (default)"""
     monkeypatch.setattr(Sourcer, "_Sourcer__validate_source", lambda *args, **kwargs: banner)
     metadata = Sourcer("x.ts").probe_stream(default_stream_indexes=(0, 1)).retrieve_metadata()
     assert metadata["source_tags"] == {"title": "My Movie", "comment": "line one\nline two"}
@@ -415,7 +427,16 @@ def test_banner_streams_parsing(monkeypatch: Any) -> None:
             "tags": {"title": "French dub"},
         },
     ]
-    assert [s["profile"] for s in metadata["source_streams"][2:]] == ["", "Baseline"]
+    assert [s["profile"] for s in metadata["source_streams"][2:4]] == ["", "Baseline"]
+    # debug-level header fields (`, 1, 1/1000`), decoder name `(srt)` isn't a disposition
+    sub = metadata["source_streams"][4]
+    assert (sub["id"], sub["type"], sub["codec"], sub["language"]) == (
+        "0x2",
+        "subtitle",
+        "subrip",
+        "und",
+    )
+    assert sub["disposition"] == ["default"]
     assert metadata["source_streams"][3]["tbn"] == 12800.0
     assert metadata["source_video_profile"] == "High 4:4:4 Predictive"
     assert metadata["source_video_field_order"] == "top first"
