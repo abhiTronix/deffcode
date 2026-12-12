@@ -527,7 +527,7 @@ This parameter can be used to manually assigns the system _file-path/directory_ 
 
 !!! danger "Breaking change in DeFFcode `v0.3.1`: FFmpeg is no longer auto-downloaded on Windows :fontawesome-brands-windows:"
 
-    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then FFdecoder API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation).
+    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then FFdecoder API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install.md#windows-ffmpeg-installation).
 
     The `-ffmpeg_download_path` parameter is deprecated, and ignored with a warning.
 
