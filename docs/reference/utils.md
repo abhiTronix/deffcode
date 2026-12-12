@@ -29,6 +29,14 @@ limitations under the License.
 
 &nbsp;
 
+::: deffcode.utils.strip_url_credentials
+
+&nbsp;
+
+::: deffcode.utils.redact_url_credentials
+
+&nbsp;
+
 ::: deffcode.utils.dict2Args
 
 &nbsp;

@@ -406,6 +406,10 @@ Sourcer("foo.mp4", custom_ffmpeg="/foo/foo1/ffmpeg").probe_stream()
 
 This parameter enables verbose logs _(if `True`)_, essential for debugging. 
 
+!!! info "URL credentials _(`user:pass@`)_ are removed from every DeFFcode log message, in both console and `DEFFCODE_LOGFILE` modes, since DeFFcode `v0.3.1`."
+
+    FFmpeg's own output, which FFmpeg prints directly to the terminal when `verbose=True`, is not filtered, and may still show them.
+
 **Data-Type:** Boolean
 
 **Default Value:** Its default value is `False`.

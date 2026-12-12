@@ -56,6 +56,7 @@ limitations under the License.
         * Added coverage for `fps` filter frame count and `frame_format="null"` YUV/NV frames, checking frames byte-for-byte against FFmpeg.
         * Added coverage for `-frames:v` with endless `-extra_outputs`, credential-free invalid source error, and debug-level/decoder-named stream headers.
         * Removed FFmpeg auto-download tests; added coverage for the missing FFmpeg `RuntimeError` message and the ignored `-ffmpeg_download_path` parameter.
+        * Added coverage for URL credentials removal from logs, in console and `DEFFCODE_LOGFILE` modes, and from FFdecoder's verbose `Executing FFmpeg command` log over HTTP.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
         * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
@@ -63,6 +64,7 @@ limitations under the License.
         * Added DeFFcode `v0.3.1`+ and VidGear `v0.4.0`+ requirement warnings to WriteGear recipes consuming `YUV`/`NV12` frames.
         * Windows FFmpeg installation doc now recommends WinGet, Chocolatey and Scoop, instead of auto-installation.
         * Added breaking-change warnings for removed FFmpeg auto-download on Windows to FFmpeg installation, Sourcer and FFdecoder params docs.
+        * Documented URL credentials removal from logs under `verbose` params, and added `strip_url_credentials`/`redact_url_credentials` to Utils reference.
 
 ??? danger "Breaking Updates/Changes"
     * **FFhelper:**
@@ -75,6 +77,8 @@ limitations under the License.
         - [x] :warning: Removed `requests` and `tqdm` runtime dependencies _(only used by FFmpeg auto-download)_.
 
 ??? bug "Bug-fixes"
+    - [x] **Utils:**
+        * Fixed verbose logs leaking URL credentials _(`user:pass@`)_, e.g. in FFdecoder's `Executing FFmpeg command` log _(#99)_: `logger_handler()` now removes them from every log message, in both console and `DEFFCODE_LOGFILE` modes, via new `strip_url_credentials()` and `redact_url_credentials()` helpers. Sourcer's invalid source error now uses the same helper, which also keeps the host when a `?`/`#` query has an `@`.
     - [x] **FFdecoder:**
         * Fixed frames cut off at source's `approx_video_nframes` with filters adding frames _(e.g. `fps=60`, `setpts=2*PTS`)_ and NUT files _(last frame dropped)_: frames are now read until FFmpeg ends, or user-defined `-frames:v` count is reached _(even if `-extra_outputs` keeps FFmpeg running)_.
         * Fixed `frame_format="null"` with YUV/NV output _(e.g. `-vf format=nv12`)_ yielding two frames per array and wrong `output_frames_pixfmt`: such frames are now patched whole, as with `-enforce_cv_patch`.
