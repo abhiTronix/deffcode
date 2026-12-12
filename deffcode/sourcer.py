@@ -105,6 +105,7 @@ class Sourcer:
 
         # handle metadata received
         self.__ffsp_output = None
+        self.__ff_error = []  # FFmpeg's last output lines, for invalid source error
 
         # sanitize sourcer_params
         self.__sourcer_params = {
@@ -473,11 +474,11 @@ class Sourcer:
                 self.__default_audio_bitrate or self.__default_audio_samplerate
             )
             if not (self.__contains_video or self.__contains_audio):
-                # FFmpeg's own error (e.g. `Unrecognized option 'vsync'.`) ends its output
-                ff_error = [x.strip() for x in self.__ffsp_output.splitlines() if x.strip()][-2:]
                 raise ValueError(
                     "Invalid source with no decodable audio or video stream provided. Aborting!{}".format(
-                        " FFmpeg says: {}".format(" ".join(ff_error)) if ff_error else ""
+                        " FFmpeg says: {}".format(" ".join(self.__ff_error))
+                        if self.__ff_error
+                        else ""
                     )
                 )
         # calculate approximate number of video frame
@@ -800,6 +801,11 @@ class Sourcer:
             .decode("utf-8")
             .strip()
         )
+        # FFmpeg's own error (e.g. `Unrecognized option 'vsync'.`) ends its full output,
+        # minus URL credentials (`user:pass@`) so exceptions never leak them into logs
+        self.__ff_error = [
+            x.strip() for x in re.sub(r"://[^\s/@]+@", "://", metadata).splitlines() if x.strip()
+        ][-2:]
         # separate input and output metadata (if available)
         if "Output #" in metadata:
             metadata, self.__metadata_output = metadata.split("Output #")
