@@ -473,8 +473,12 @@ class Sourcer:
                 self.__default_audio_bitrate or self.__default_audio_samplerate
             )
             if not (self.__contains_video or self.__contains_audio):
+                # FFmpeg's own error (e.g. `Unrecognized option 'vsync'.`) ends its output
+                ff_error = [x.strip() for x in self.__ffsp_output.splitlines() if x.strip()][-2:]
                 raise ValueError(
-                    "Invalid source with no decodable audio or video stream provided. Aborting!"
+                    "Invalid source with no decodable audio or video stream provided. Aborting!{}".format(
+                        " FFmpeg says: {}".format(" ".join(ff_error)) if ff_error else ""
+                    )
                 )
         # calculate approximate number of video frame
         if self.__default_video_framerate and self.__default_source_duration:
