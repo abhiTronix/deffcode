@@ -49,6 +49,7 @@ logger.setLevel(logging.DEBUG)
             "http://host/x?mail=a@b.com",
         ),  # `@` in query, no credentials
         ("http://host?u=a@b", "http://host?u=a@b"),  # `?` before `@`, host kept
+        ("rtsp://bob@domain:p@ss@host/live", "rtsp://host/live"),  # `@` in password
         ("no url here", "no url here"),
     ],
 )
@@ -75,11 +76,16 @@ def test_logger_redacts_url_credentials() -> None:
             "Executing FFmpeg command: `ffmpeg -i http://bob:s3cret@127.0.0.1:8765/t.mp4`"
         )
         test_logger.warning("Source: %s", "rtsp://bob:s3cret@10.0.0.1/stream")
+        try:
+            raise ValueError("cannot open rtsp://bob:s3cret@10.0.0.1/stream")
+        except ValueError:
+            test_logger.exception("Failed")
     finally:
         test_logger.removeHandler(handler)
     output = stream.getvalue()
     assert "s3cret" not in output
     assert "http://127.0.0.1:8765/t.mp4" in output and "rtsp://10.0.0.1/stream" in output
+    assert "Traceback" in output and "cannot open rtsp://10.0.0.1/stream" in output
 
 
 def test_logfile_redacts_url_credentials(tmp_path: Any) -> None:

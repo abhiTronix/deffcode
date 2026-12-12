@@ -46,8 +46,9 @@ def strip_url_credentials(text: str) -> str:
 
     **Returns:** The text without URL credentials.
     """
-    # `?`/`#` excluded too, so an `@` in a query string never swallows the host
-    return re.sub(r"://[^\s/@?#]+@", "://", text)
+    # greedy up to the last `@` of the authority (an unencoded `@` in a password),
+    # but never past `/`, `?` or `#`, so an `@` in a path or query keeps the host
+    return re.sub(r"://[^\s/?#]+@", "://", text)
 
 
 def redact_url_credentials(record: logging.LogRecord) -> bool:
@@ -65,6 +66,11 @@ def redact_url_credentials(record: logging.LogRecord) -> bool:
     redacted = strip_url_credentials(message)
     if redacted != message:
         record.msg, record.args = redacted, None
+    # tracebacks too: cache the formatted exception text, then redact it
+    if record.exc_info and not record.exc_text:
+        record.exc_text = logging.Formatter().formatException(record.exc_info)
+    if record.exc_text:
+        record.exc_text = strip_url_credentials(record.exc_text)
     return True
 
 

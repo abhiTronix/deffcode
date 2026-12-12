@@ -382,7 +382,7 @@ This parameter can be used to manually assigns the system _file-path/directory_ 
 
 !!! danger "Breaking change in DeFFcode `v0.3.1`: FFmpeg is no longer auto-downloaded on Windows :fontawesome-brands-windows:"
 
-    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then Sourcer API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation).
+    If custom FFmpeg executable binary _file-path/directory_ is not assigned through `custom_ffmpeg` parameter, then Sourcer API uses FFmpeg from the system `PATH` on every OS, including Windows. It ==never downloads FFmpeg==, and throws **RuntimeError** if no valid FFmpeg is found. More information can be found [here ➶](../../installation/ffmpeg_install.md#windows-ffmpeg-installation).
 
     The [`-ffmpeg_download_path`](#exclusive-parameters) parameter is deprecated, and ignored with a warning.
 
@@ -471,7 +471,7 @@ These parameters are discussed below:
 
 * **`-ffmpeg_download_path`** _(string)_: **Deprecated.** This parameter used to set the custom directory for auto-downloading FFmpeg Static Binaries on Windows Machines.
 
-    !!! warning "Deprecated in DeFFcode `v0.3.1`: `-ffmpeg_download_path` is ignored with a warning, since FFmpeg is no longer auto-downloaded on Windows. Install FFmpeg on the system `PATH`, or use the [`custom_ffmpeg`](#custom_ffmpeg) parameter instead. See [FFmpeg Installation ➶](../../installation/ffmpeg_install/#windows-ffmpeg-installation)."
+    !!! warning "Deprecated in DeFFcode `v0.3.1`: `-ffmpeg_download_path` is ignored with a warning, since FFmpeg is no longer auto-downloaded on Windows. Install FFmpeg on the system `PATH`, or use the [`custom_ffmpeg`](#custom_ffmpeg) parameter instead. See [FFmpeg Installation ➶](../../installation/ffmpeg_install.md#windows-ffmpeg-installation)."
 
 &ensp;
 
