@@ -153,7 +153,6 @@ class FFdecoder:
 
         # handles exclusive metadata
         self.__ff_pixfmt_metadata = None  # metadata
-        self.__raw_frame_num = None  # raw-frame number
         self.__raw_frame_pixfmt = None  # raw-frame pixformat
         self.__raw_frame_dtype = None  # raw-frame dtype
         self.__raw_frame_depth = None  # raw-frame depth
@@ -844,24 +843,6 @@ class FFdecoder:
                     existing_vf = output_params.get("-vf", "")
                     output_params["-vf"] = f"{existing_vf},showinfo" if existing_vf else "showinfo"
 
-            # dynamically calculate raw-frame numbers based on source (if not assigned by user).
-            # TODO Added support for `-re -stream_loop` and `-loop`
-            if "-frames:v" in input_params:
-                self.__raw_frame_num = input_params["-frames:v"]
-            elif (
-                # composite output length is unrelated to the primary source's length
-                not self.__is_multi
-                and self.__sourcer_metadata["approx_video_nframes"] is not None
-                and self.__sourcer_metadata["approx_video_nframes"] > 0
-            ):
-                self.__raw_frame_num = self.__sourcer_metadata["approx_video_nframes"]
-            else:
-                self.__raw_frame_num = None
-                # log that number of frames are unknown
-                self.__verbose_logs and logger.info(
-                    "Number of frames in given source are unknown. Live/Network/Looping stream detected!"
-                )
-
             # log Mode of Operation
             self.__verbose_logs and logger.critical(
                 "Activating {} Mode of Operation.".format(self.__supported_opmodes[self.__opmode])
@@ -963,20 +944,14 @@ class FFdecoder:
         `(frame, metadata)` tuples, where `metadata` is a dict with keys
         `frame_num`, `pts_time`, `is_keyframe`, and `frame_type`.
         """
-        if self.__raw_frame_num is None or not self.__raw_frame_num:
-            while not self.__terminate_stream:  # infinite raw frames
-                frame = self.__fetchNextFrame()
-                if frame is None:
-                    self.__handle_stream_end()
-                    break
-                yield self.__attach_metadata(frame)
-        else:
-            for _ in range(self.__raw_frame_num):  # finite raw frames
-                frame = self.__fetchNextFrame()
-                if frame is None:
-                    self.__handle_stream_end()
-                    break
-                yield self.__attach_metadata(frame)
+        # read until FFmpeg's EOF: filters (e.g. `fps`, `setpts`) and demuxers (e.g. NUT)
+        # make the source's `approx_video_nframes` unreliable, and `-frames:v` stops FFmpeg itself
+        while not self.__terminate_stream:
+            frame = self.__fetchNextFrame()
+            if frame is None:
+                self.__handle_stream_end()
+                break
+            yield self.__attach_metadata(frame)
         # generator exhausted, FFmpeg may still be flushing/exiting cleanly
         self.__terminate_stream = True
 
