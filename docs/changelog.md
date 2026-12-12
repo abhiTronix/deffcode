@@ -41,6 +41,7 @@ limitations under the License.
         * Docs are now built and link-checked on every push, PR and release; deploy jobs merged into one and push `gh-pages` with `GITHUB_TOKEN` instead of a personal access token.
         * Ruff pinned to `0.17.6` _(also in contribution guide)_, and runs lint/format checks as own step before tests.
         * Removed unused `six`, `codecov` and `cython` pip installs from CI.
+        * CircleCI Windows pipeline now installs FFmpeg on system `PATH` via Chocolatey, since FFmpeg is no longer auto-downloaded on Windows _(#98)_.
     - [x] **Maintenance:**
         * `check_links.sh` now validates `#fragment` anchors across pages.
         * Removed dead `ALTBINARIES_DATE` empty check from `prepare_dataset.sh`.
