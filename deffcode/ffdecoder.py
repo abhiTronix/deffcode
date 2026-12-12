@@ -171,6 +171,7 @@ class FFdecoder:
 
         # handles termination
         self.__terminate_stream = False
+        self.__frames_limit = 0  # user-defined `-frames:v`, 0 means until EOF
 
         # cleans and reformat user-defined parameters
         self.__extra_params = {
@@ -567,6 +568,7 @@ class FFdecoder:
                 value = self.__extra_params.pop("-frames:v", None)
                 if value is not None and value > 0:
                     output_params["-frames:v"] = value
+                    self.__frames_limit = value
 
             # dynamically calculate default raw-frames pixel format(if not assigned by user).
             # notify FFmpeg `-pix_fmt` parameter cannot be assigned directly
@@ -942,13 +944,18 @@ class FFdecoder:
         `(frame, metadata)` tuples, where `metadata` is a dict with keys
         `frame_num`, `pts_time`, `is_keyframe`, and `frame_type`.
         """
-        # read until FFmpeg's EOF: filters (e.g. `fps`, `setpts`) and demuxers (e.g. NUT)
-        # make the source's `approx_video_nframes` unreliable, and `-frames:v` stops FFmpeg itself
-        while not self.__terminate_stream:
+        # read until FFmpeg's EOF, as filters (e.g. `fps`, `setpts`) and demuxers (e.g. NUT)
+        # make the source's `approx_video_nframes` unreliable; but stop at `-frames:v` too,
+        # as other outputs (e.g. `-extra_outputs`) can keep FFmpeg running past it
+        count = 0
+        while not self.__terminate_stream and not (
+            self.__frames_limit and count >= self.__frames_limit
+        ):
             frame = self.__fetchNextFrame()
             if frame is None:
                 self.__handle_stream_end()
                 break
+            count += 1
             yield self.__attach_metadata(frame)
         # generator exhausted, FFmpeg may still be flushing/exiting cleanly
         self.__terminate_stream = True
