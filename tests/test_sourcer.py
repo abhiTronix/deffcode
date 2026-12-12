@@ -120,9 +120,9 @@ def test_invalid_source_error() -> None:
     """
     with pytest.raises(ValueError, match="FFmpeg says") as e:
         Sourcer(
-            "rtsp://bob:s3cret@127.0.0.1:1/x", custom_ffmpeg=return_static_ffmpeg()
+            "rtsp://bob:s3cret@127.0.0.1:0/x", custom_ffmpeg=return_static_ffmpeg()
         ).probe_stream()
-    assert "s3cret" not in str(e.value) and "rtsp://127.0.0.1:1/x" in str(e.value)
+    assert "s3cret" not in str(e.value) and "rtsp://127.0.0.1:0/x" in str(e.value)
 
 
 @pytest.mark.parametrize(
