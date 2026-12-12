@@ -44,7 +44,7 @@ from .ffhelper import (
 )
 
 # import utils packages
-from .utils import dict2Args, logger_handler, validate_device_index
+from .utils import dict2Args, logger_handler, strip_url_credentials, validate_device_index
 
 # define logger
 logger = logging.getLogger("Sourcer")
@@ -826,7 +826,7 @@ class Sourcer:
         # FFmpeg's own error (e.g. `Unrecognized option 'vsync'.`) ends its full output,
         # minus URL credentials (`user:pass@`) so exceptions never leak them into logs
         self.__ff_error = [
-            x.strip() for x in re.sub(r"://[^\s/@]+@", "://", metadata).splitlines() if x.strip()
+            x.strip() for x in strip_url_credentials(metadata).splitlines() if x.strip()
         ][-2:]
         # separate input and output metadata (if available)
         if "Output #" in metadata:
