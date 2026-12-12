@@ -21,6 +21,7 @@ limitations under the License.
 # import the necessary packages
 from __future__ import annotations
 
+import io
 import logging
 import os
 import tempfile
@@ -29,13 +30,80 @@ from typing import Any
 
 import pytest
 
-from deffcode.utils import delete_file_safe, dict2Args, logger_handler
+from deffcode.utils import delete_file_safe, dict2Args, logger_handler, strip_url_credentials
 
 # define test logger
 logger = logging.getLogger("Test_Utilities")
 logger.propagate = False
 logger.addHandler(logger_handler())
 logger.setLevel(logging.DEBUG)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("-i http://bob:s3cret@127.0.0.1:8765/t.mp4 -f", "-i http://127.0.0.1:8765/t.mp4 -f"),
+        ("rtsp://bob@host/x and rtsp://a:b@h2/y", "rtsp://host/x and rtsp://h2/y"),
+        (
+            "http://host/x?mail=a@b.com",
+            "http://host/x?mail=a@b.com",
+        ),  # `@` in query, no credentials
+        ("http://host?u=a@b", "http://host?u=a@b"),  # `?` before `@`, host kept
+        ("no url here", "no url here"),
+    ],
+)
+def test_strip_url_credentials(text: str, expected: str) -> None:
+    """
+    Testing URL credentials (`user:pass@`) removal
+    """
+    assert strip_url_credentials(text) == expected
+
+
+def test_logger_redacts_url_credentials() -> None:
+    """
+    Log messages (with or without format args) never contain URL credentials
+    """
+    handler = logger_handler()
+    stream = io.StringIO()
+    handler.setStream(stream)
+    test_logger = logging.getLogger("Test_Redaction")
+    test_logger.propagate = False
+    test_logger.addHandler(handler)
+    test_logger.setLevel(logging.DEBUG)
+    try:
+        test_logger.debug(
+            "Executing FFmpeg command: `ffmpeg -i http://bob:s3cret@127.0.0.1:8765/t.mp4`"
+        )
+        test_logger.warning("Source: %s", "rtsp://bob:s3cret@10.0.0.1/stream")
+    finally:
+        test_logger.removeHandler(handler)
+    output = stream.getvalue()
+    assert "s3cret" not in output
+    assert "http://127.0.0.1:8765/t.mp4" in output and "rtsp://10.0.0.1/stream" in output
+
+
+def test_logfile_redacts_url_credentials(tmp_path: Any) -> None:
+    """
+    `DEFFCODE_LOGFILE` mode never writes URL credentials either
+    """
+    log_file = tmp_path / "deffcode.log"
+    os.environ["DEFFCODE_LOGFILE"] = str(log_file)
+    try:
+        handler = logger_handler()
+    finally:
+        os.environ.pop("DEFFCODE_LOGFILE", None)
+    assert isinstance(handler, logging.FileHandler), "File handler expected"
+    test_logger = logging.getLogger("Test_Redaction_File")
+    test_logger.propagate = False
+    test_logger.addHandler(handler)
+    test_logger.setLevel(logging.DEBUG)
+    try:
+        test_logger.error("Failed: rtsp://bob:s3cret@10.0.0.1/stream")
+    finally:
+        test_logger.removeHandler(handler)
+        handler.close()
+    output = log_file.read_text()
+    assert "s3cret" not in output and "rtsp://10.0.0.1/stream" in output
 
 
 test_data = [

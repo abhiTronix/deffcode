@@ -21,6 +21,9 @@ limitations under the License.
 # import the necessary packages
 from __future__ import annotations
 
+import functools
+import http.server
+import io
 import json
 import logging
 import os
@@ -28,6 +31,7 @@ import platform
 import struct
 import subprocess
 import tempfile
+import threading
 from typing import Any
 
 import cv2
@@ -38,7 +42,7 @@ from PIL import Image
 from deffcode import FFdecoder
 from deffcode import ffdecoder as ffdecoder_module
 from deffcode import sourcer as sourcer_module
-from deffcode.utils import logger_handler
+from deffcode.utils import logger_handler, redact_url_credentials
 
 from .essentials import (
     actual_frame_count_n_frame_size,
@@ -1489,3 +1493,39 @@ def test_yuv_patches_layouts(pixfmt: str, ratio: float, dtype: str, patch: str) 
     size = len(raw.stdout) // 25  # frame size, Y-plane comes first
     expected = [raw.stdout[i : i + frames[0].nbytes] for i in range(0, len(raw.stdout), size)]
     assert [f.tobytes() for f in frames] == expected
+
+
+def test_verbose_log_hides_url_credentials() -> None:
+    """
+    Verbose logs never leak URL credentials (`user:pass@`) of the source (#99)
+    """
+    # serve the test video over HTTP, ignoring the credentials
+    handler = functools.partial(
+        http.server.SimpleHTTPRequestHandler,
+        directory=os.path.dirname(return_testvideo_path()),
+    )
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = "http://bob:s3cret@127.0.0.1:{}/{}".format(
+        server.server_address[1], os.path.basename(return_testvideo_path())
+    )
+    # capture both FFdecoder and Sourcer logs
+    stream = io.StringIO()
+    old_streams = [
+        (h, h.setStream(stream))
+        for m in (ffdecoder_module, sourcer_module)
+        for h in m.logger.handlers
+        if redact_url_credentials in h.filters  # DeFFcode's own handlers only, not pytest's
+    ]
+    decoder = None
+    try:
+        decoder = FFdecoder(url, custom_ffmpeg=return_static_ffmpeg(), verbose=True).formulate()
+    finally:
+        decoder is not None and decoder.terminate()
+        for h, old in old_streams:
+            h.setStream(old)
+        server.shutdown()
+    output = stream.getvalue()
+    assert "Executing FFmpeg command" in output, "FFmpeg command not logged"
+    assert "s3cret" not in output, "URL credentials leaked into logs"
+    assert "http://127.0.0.1:{}/".format(server.server_address[1]) in output
