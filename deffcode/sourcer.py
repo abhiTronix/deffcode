@@ -216,17 +216,16 @@ class Sourcer:
         # without polluting the result with stale `sources` keys.
         self.__multi_source_metadata: list[Any] = []
 
-        # handle where to save the downloaded FFmpeg Static assets on Windows(if specified)
-        __ffmpeg_download_path = self.__sourcer_params.pop("-ffmpeg_download_path", "")
-        if not isinstance(__ffmpeg_download_path, str):
-            # reset improper values
-            __ffmpeg_download_path = ""
+        # discard deprecated FFmpeg download path, as FFmpeg is no longer auto-downloaded on Windows
+        if self.__sourcer_params.pop("-ffmpeg_download_path", ""):
+            logger.warning(
+                "`-ffmpeg_download_path` is deprecated and ignored since v0.3.1, as FFmpeg is no longer auto-downloaded on Windows. Install FFmpeg on system `PATH`, or use `custom_ffmpeg` parameter instead!"
+            )
 
-        # validate the FFmpeg assets and return location (also downloads static assets on windows)
+        # validate the FFmpeg assets and return location
         self.__ffmpeg = get_valid_ffmpeg_path(
             str(custom_ffmpeg),
             self.__machine_OS == "Windows",
-            ffmpeg_download_path=__ffmpeg_download_path,
             verbose=self.__verbose_logs,
         )
 
@@ -238,7 +237,7 @@ class Sourcer:
         else:
             # else raise error
             raise RuntimeError(
-                "[DeFFcode:ERROR] :: Failed to find FFmpeg assets on this system. Kindly compile/install FFmpeg or provide a valid custom FFmpeg binary path!"
+                "[DeFFcode:ERROR] :: Failed to find FFmpeg assets on this system. Kindly install FFmpeg on system `PATH`, or provide a valid custom FFmpeg binary path via `custom_ffmpeg` parameter. See: https://abhitronix.github.io/deffcode/latest/installation/ffmpeg_install/"
             )
 
         # sanitize externally accessible parameters and assign them

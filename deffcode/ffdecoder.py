@@ -237,8 +237,8 @@ class FFdecoder:
             self.__extra_outputs = []
         self.__extra_outputs = [str(x) for x in self.__extra_outputs]
 
-        # pass parameter(if specified) to Sourcer API, specifying where to save the downloaded FFmpeg Static
-        # assets on Windows(if specified)
+        # pass deprecated parameter(if specified) to Sourcer API, which discards it with a warning
+        # (popped here, so it never reaches FFmpeg)
         sourcer_params["-ffmpeg_download_path"] = self.__extra_params.pop(
             "-ffmpeg_download_path", ""
         )
