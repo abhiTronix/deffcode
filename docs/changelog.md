@@ -54,6 +54,7 @@ limitations under the License.
     - [x] **Tests:**
         * Added coverage for streams, tags, chapters, programs, profile, field order, audio layout/format and container bitrate parsing, and FFdecoder interlaced warning.
         * Added coverage for `fps` filter frame count and `frame_format="null"` YUV/NV frames, checking frames byte-for-byte against FFmpeg.
+        * Added coverage for `-frames:v` with endless `-extra_outputs`, credential-free invalid source error, and debug-level/decoder-named stream headers.
     - [x] **Docs:**
         * Replaced AppVeyor and black badges in README with CircleCI and ruff ones.
         * Added recipes for decoding interlaced video files, decoding a specific chapter from a video file, and inspecting streams, chapters and programs.
@@ -62,15 +63,18 @@ limitations under the License.
 
 ??? bug "Bug-fixes"
     - [x] **FFdecoder:**
-        * Fixed frames cut off at source's `approx_video_nframes` with filters adding frames _(e.g. `fps=60`, `setpts=2*PTS`)_ and NUT files _(last frame dropped)_: frames are now read until FFmpeg ends, or `-frames:v` stops it.
+        * Fixed frames cut off at source's `approx_video_nframes` with filters adding frames _(e.g. `fps=60`, `setpts=2*PTS`)_ and NUT files _(last frame dropped)_: frames are now read until FFmpeg ends, or user-defined `-frames:v` count is reached _(even if `-extra_outputs` keeps FFmpeg running)_.
         * Fixed `frame_format="null"` with YUV/NV output _(e.g. `-vf format=nv12`)_ yielding two frames per array and wrong `output_frames_pixfmt`: such frames are now patched whole, as with `-enforce_cv_patch`.
     - [x] **Sourcer:**
-        * Invalid source error now includes FFmpeg's own error _(e.g. `Unrecognized option 'vsync'.`)_.
+        * Invalid source error now includes FFmpeg's own error _(e.g. `Unrecognized option 'vsync'.`)_, with URL credentials _(`user:pass@`)_ removed.
+        * Fixed `source_streams` dropping streams with debug-level headers _(`-loglevel debug`)_, and listing decoder names _(e.g. `srt`)_ as `disposition` flags.
     - [x] **CI:**
         * Fixed Linux CI matrix testing system Python `3.12` in every job: `sudo pip`/`sudo pytest` bypassed `setup-python`'s interpreter.
     - [x] **Docs:**
         * Fixed hardware-acceleration recipes _(#90)_: missing commas, `-vsync` _(removed in FFmpeg master)_ replaced with `-fps_mode passthrough`, `crop` moved after `hwdownload` _(no-op on GPU frames)_ with NVENC-sized `320x180`, and `writer.release()` for OpenCV's VideoWriter.
         * Fixed WriteGear `YUV` frames recipe yielding two frames per array: now uses `-enforce_cv_patch`.
+        * Fixed chapter decoding recipe seeking past chapter on sources with non-zero `source_start_sec`.
+        * Fixed invalid JSON _(trailing comma)_ in metadata recipe output, and noted `disp:` stream specifier needs FFmpeg `7.1`+.
         * Fixed filtergraph recipes calling `WriteGear(output_filename=...)`, renamed `output` in VidGear `v0.3.0`.
         * Fixed 56 broken cross-page anchors: API reference now renders from canonical `deffcode.ffdecoder.FFdecoder`/`deffcode.sourcer.Sourcer` paths; fixed stale docstring, `frame_format`, exclusive-parameters and recipe fragments.
 
