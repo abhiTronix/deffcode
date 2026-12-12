@@ -68,6 +68,9 @@ steps:
   displayName: 'Cache Intelbrew homebrew/core'
 
 - bash: |
+    set -e
+    # agent's brew counts as developer, so update would track the fork's stale default branch
+    export HOMEBREW_UPDATE_TO_TAG=1
     curl -fsSL https://intelbrew.sh | bash -s -- --yes
     export HOMEBREW_NO_INSTALL_FROM_API=1
     export HOMEBREW_CORE_GIT_REMOTE=https://github.com/d4rkwyng/intelbrew-core
