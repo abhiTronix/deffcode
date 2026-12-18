@@ -29,6 +29,7 @@ from typing import Any
 import pytest
 
 from deffcode import Sourcer
+from deffcode import ffhelper as ffhelper_module
 from deffcode import sourcer as sourcer_module
 from deffcode.utils import logger_handler
 
@@ -470,3 +471,33 @@ def test_banner_streams_parsing(monkeypatch: Any) -> None:
     assert metadata["source_audio_bitrate"] == "2304k"
     assert (metadata["source_video_streams"], metadata["source_audio_streams"]) == (2, 2)
     assert metadata["source_video_attached_pics"] == [1]
+
+
+@pytest.mark.parametrize(
+    "source, sourcer_params",
+    [
+        ("testsrc2=s=320x240:r=30", {"-vf": "fps=20"}),
+        (
+            ["testsrc2=s=320x240:r=30", "testsrc2=s=320x240:r=30"],
+            {"-filter_complex": "hstack=inputs=2,fps=20"},
+        ),
+        # endless audio along with video
+        ("testsrc2=s=320x240:r=30[out0];sine[out1]", {"-vf": "fps=20"}),
+    ],
+)
+def test_endless_source_probe(
+    monkeypatch: pytest.MonkeyPatch, source: Any, sourcer_params: dict[str, Any]
+) -> None:
+    """
+    Testing metadata probe of endless sources ends by itself with output options,
+    instead of hitting subprocess timeout (#105)
+    """
+    warnings: list[str] = []
+    monkeypatch.setattr(ffhelper_module.logger, "warning", warnings.append)
+    demuxer = ["lavfi"] * len(source) if isinstance(source, list) else "lavfi"
+    sourcer = Sourcer(
+        source, source_demuxer=demuxer, custom_ffmpeg=return_static_ffmpeg(), **sourcer_params
+    ).probe_stream()
+    metadata = sourcer.retrieve_metadata()
+    assert not [w for w in warnings if "exceeded timeout" in w]
+    assert metadata["output_framerate"] == 20.0
