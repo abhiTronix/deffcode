@@ -257,6 +257,7 @@ decoder.terminate()
     | `tee` fails with header errors on `.mkv`/`.flv` | Those formats need a global header | Add `"-flags", "+global_header"` |
     | `tee` output missing on Windows | `tee` treats `\` as an escape character, mangling paths like `C:\foo\out.mkv` | Use forward slashes _(`C:/foo/out.mkv`)_ in `tee` paths |
     | Calling `terminate()` early truncates extra outputs | By design | Outputs are finalized gracefully; for live sources prefer `.mkv`/`.ts` over `.mp4` |
+    | Extra output is unplayable after `terminate()` on a stalled live source _(Windows)_ | FFmpeg is stuck waiting for data, so it is force-stopped after 2 seconds without finalizing its files | Set a read timeout so FFmpeg ends by itself, e.g. `"-ffprefixes": ["-rw_timeout", "5000000"]` _(5 seconds, HTTP sources)_. Otherwise, add `"-flush_packets", "1"` to a `.mkv`/`.ts` output to keep most of it |
 
 !!! info "Need several raw frame streams _(e.g. 720p and 240p)_ in Python at once? Combine them into one frame with `hstack`/`vstack` filters and slice the array, or run two FFdecoder instances."
 
