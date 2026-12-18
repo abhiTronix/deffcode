@@ -843,19 +843,25 @@ class FFdecoder:
                     )
                     self.__extract_metadata = False
                 else:
-                    # expanded, as `-clones` and `-core*` lists can carry options too
-                    user_args = [str(arg) for arg in dict2Args(self.__extra_params)]
                     filters = [output_params["-vf"]] if output_params.get("-vf") else []
                     # FFmpeg discards frames before output `-ss` after `showinfo`, so discard them
                     # before it too. `-ss` itself is kept, as FFmpeg needs it to apply `-to`.
-                    seeks = [val for key, val in pairwise(user_args) if key == "-ss"]
+                    seeks = [
+                        str(val)
+                        for opt, arg in self.__extra_params.items()
+                        # `-clones` and `-core*` lists can carry it too
+                        for key, val in (pairwise(arg) if isinstance(arg, list) else [(opt, arg)])
+                        if key == "-ss"
+                    ]
                     if seeks:
                         filters.append("trim=start='{}'".format(seeks[-1].replace(":", r"\:")))
                     output_params["-vf"] = ",".join([*filters, "showinfo"])
                     # FFmpeg duplicates/drops frames after `showinfo` to keep a constant rate,
                     # so frames must pass through as-is to match their metadata
                     if {"-r", "-fpsmax", "-fps_mode", "-vsync"}.intersection(
-                        arg.split(":")[0] for arg in user_args
+                        # expanded, as `-clones` and `-core*` lists can carry them too
+                        str(arg).split(":")[0]
+                        for arg in dict2Args(self.__extra_params)
                     ):
                         logger.warning(
                             "User-defined `-r`, `-fpsmax`, `-fps_mode` or `-vsync` can duplicate or drop frames after their metadata is extracted. Use `-vf fps=<rate>` instead to change framerate."
