@@ -383,6 +383,7 @@ def test_extract_metadata_preserves_user_vf() -> None:
         ({}, False, 0),
         ({"-vf": "hflip"}, True, 0),  # FFdecoder's own `-r` conflicts with passthrough
         ({"-r": 30}, False, 1),  # user-defined rate is kept
+        ({"-clones": ["-r", "30"]}, False, 1),  # also inside lists
     ],
 )
 def test_extract_metadata_vfr(
