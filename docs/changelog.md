@@ -20,6 +20,30 @@ limitations under the License.
 
 # Release Notes
 
+## v0.3.2 (In Progress)
+
+???+ success "Updates/Improvements"
+    - [x] **FFhelper:**
+        * Added `kill_process()` helper, stopping the whole FFmpeg process tree on Windows.
+    - [x] **FFdecoder:**
+        * `terminate()` can now be called from multiple threads: later callers wait for the first one, then return the same exit code.
+        * `terminate()` now stops FFmpeg before closing its pipes, except when FFmpeg has to finalize `-extra_outputs` or is exiting after stream end.
+    - [x] **Tests:**
+        * Added coverage for FFmpeg launched through a shim, and for concurrent `terminate()` on a stalled source.
+
+??? bug "Bug-fixes"
+    - [x] **FFhelper:**
+        * Fixed real FFmpeg left running on Windows when FFmpeg is a launcher shim _(e.g. Chocolatey)_, in both `FFdecoder.terminate()` and `check_sp_output()` _(#101)_.
+        * Fixed `check_sp_output()` blocking past its `timeout` while an orphaned FFmpeg held its pipes _(#101)_.
+    - [x] **FFdecoder:**
+        * Fixed `terminate()` raising `AttributeError` when called from two threads at once _(#107)_.
+        * Fixed `terminate()` hanging while another thread was reading frames from a stalled source.
+        * Fixed `terminate()` logging at INFO level with `verbose=False` _(#102)_.
+
+&nbsp;
+
+&nbsp;
+
 ## v0.3.1 (2026-12-12) :material-new-box:
 
 ???+ new "New Features"
