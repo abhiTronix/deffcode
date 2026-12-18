@@ -281,7 +281,11 @@ def extract_device_n_demuxer(
                 force_retrieve_stderr=True,
             )
             # blame permissions only if some device exists but isn't accessible
-            if any(not os.access(x, os.R_OK | os.W_OK) for x in Path("/dev").glob("video*")):
+            # (dangling symlinks don't count as devices)
+            if any(
+                os.path.exists(x) and not os.access(x, os.R_OK | os.W_OK)
+                for x in Path("/dev").glob("video*")
+            ):
                 hint = (
                     " Permission denied! Add your username to the `video` group to fix this error."
                 )
