@@ -848,7 +848,9 @@ class FFdecoder:
                     # FFmpeg duplicates/drops frames after `showinfo` to keep a constant rate,
                     # so frames must pass through as-is to match their metadata
                     if {"-r", "-fpsmax", "-fps_mode", "-vsync"}.intersection(
-                        key.split(":")[0] for key in self.__extra_params
+                        # expanded, as `-clones` and `-core*` lists can carry them too
+                        str(arg).split(":")[0]
+                        for arg in dict2Args(self.__extra_params)
                     ):
                         logger.warning(
                             "User-defined `-r`, `-fpsmax`, `-fps_mode` or `-vsync` can duplicate or drop frames after their metadata is extracted. Use `-vf fps=<rate>` instead to change framerate."
