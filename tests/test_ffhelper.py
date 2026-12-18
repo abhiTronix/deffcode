@@ -203,6 +203,21 @@ def test_kill_process_tree(graceful: bool) -> None:
     kill_process(process)
 
 
+@pytest.mark.skipif(not is_windows, reason="Windows only")
+def test_stop_process_tree_reused_pid() -> None:
+    """
+    Testing a process older than its supposed parent (reused parent ID) is never stopped.
+    """
+    process = subprocess.Popen(_shim_cmd(60), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    try:
+        ffhelper._stop_process_tree(process.pid, created_after=2**63)
+        with pytest.raises(subprocess.TimeoutExpired):
+            process.wait(timeout=1)
+    finally:
+        kill_process(process)
+        process.communicate(timeout=10)
+
+
 def test_check_sp_output_shim_timeout() -> None:
     """
     Testing `timeout` bounds the call, even if real FFmpeg outlives its launcher shim (#101).
