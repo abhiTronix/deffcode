@@ -32,6 +32,7 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 from typing import Any
 
 import cv2
@@ -511,6 +512,44 @@ def test_returncode_on_stream_exhausted() -> None:
     # discard frames to consume fast, racing FFmpeg exit
     assert sum(1 for _ in decoder.generateFrame()) > 0, "Test failed - expected frames"
     assert decoder.terminate() == 0, "Test failed - expected exit code 0"
+
+
+def test_concurrent_terminate_stalled_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    `terminate()` called from two threads (#107), while a third one is blocked reading
+    a stalled source, must stop FFmpeg, return same exit code in both, and end the
+    blocked generator, without any INFO log when `verbose=False` (#102).
+    """
+    decoder = FFdecoder(
+        "testsrc=size=640x480:rate=0.01",
+        source_demuxer="lavfi",
+        frame_format="bgr24",
+        custom_ffmpeg=return_static_ffmpeg(),
+        **{"-ffprefixes": ["-re"]},
+    ).formulate()
+    infos: list[str] = []
+    monkeypatch.setattr(ffdecoder_module.logger, "info", infos.append)
+    retcodes: list[int | None] = []
+    barrier = threading.Barrier(2)
+
+    def stop() -> None:
+        barrier.wait()
+        retcodes.append(decoder.terminate())
+
+    reader = threading.Thread(target=lambda: list(decoder.generateFrame()), daemon=True)
+    reader.start()
+    time.sleep(1)  # let reader block
+    stoppers = [threading.Thread(target=stop, daemon=True) for _ in range(2)]
+    for thread in stoppers:
+        thread.start()
+    for thread in [*stoppers, reader]:
+        thread.join(timeout=15)
+        assert not thread.is_alive(), "Test failed - thread is stuck"
+    assert len(retcodes) == 2 and retcodes[0] == retcodes[1] == decoder.returncode, (
+        f"Test failed - unexpected exit codes: {retcodes}"
+    )
+    assert decoder.returncode is not None, "Test failed - exit code missing"
+    assert not infos, f"Test failed - logged without verbose: {infos}"
 
 
 def test_metadata_invalid_type_discarded() -> None:
