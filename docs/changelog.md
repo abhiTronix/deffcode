@@ -30,6 +30,8 @@ limitations under the License.
         * `terminate()` now stops FFmpeg before closing its pipes, except when FFmpeg has to finalize `-extra_outputs` or is exiting after stream end.
     - [x] **Tests:**
         * Added coverage for FFmpeg launched through a shim, and for concurrent `terminate()` on a stalled source.
+    - [x] **Docs:**
+        * Documented `-extra_outputs` left unplayable by `terminate()` on a stalled live source _(Windows)_, and its remedies.
 
 ??? bug "Bug-fixes"
     - [x] **FFhelper:**
