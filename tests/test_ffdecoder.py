@@ -421,6 +421,33 @@ def test_extract_metadata_vfr(
         ]
 
 
+@pytest.mark.parametrize(
+    "ffparams, expected",
+    [
+        ({"-ss": 1}, range(30, 60)),
+        ({"-ss": "00:00:01.5"}, range(45, 60)),  # `:` needs escaping in filters
+        ({"-ss": "1000ms", "-to": "1.5"}, range(30, 45)),  # `-to` is a source position
+        ({"-ss": "1", "-t": "0.5", "-vf": "hflip"}, range(30, 45)),
+        ({"-clones": ["-ss", "1"]}, range(30, 60)),  # also inside lists
+    ],
+)
+def test_extract_metadata_seek(ffparams: dict[str, Any], expected: range) -> None:
+    """
+    Every frame must come with its own metadata when seeking with output `-ss`, as FFmpeg
+    discards frames before the seek point after `showinfo` (#110)
+    """
+    with FFdecoder(
+        "color=s=64x64:r=30:d=2,format=gray,geq=lum=4*N",  # luma is 4x frame number
+        source_demuxer="lavfi",
+        frame_format="gray",
+        custom_ffmpeg=return_static_ffmpeg(),
+        **{"-extract_metadata": True, **ffparams},
+    ) as decoder:
+        pairs = list(decoder.generateFrame())
+    assert [round(frame.mean() / 4) for frame, _ in pairs] == list(expected)
+    assert [round(meta["pts_time"] * 30) for _, meta in pairs] == list(expected)
+
+
 def test_extract_metadata_invalid_type() -> None:
     """
     Non-bool `-extract_metadata` values must be discarded silently and the

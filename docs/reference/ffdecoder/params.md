@@ -814,6 +814,8 @@ These parameters are discussed below:
 
     !!! warning "Frames are **never duplicated or dropped** to keep a constant framerate when this flag is enabled _(via `-fps_mode passthrough`, or `-vsync passthrough` before FFmpeg 5.1)_, so a VFR source yields exactly its own frames, each with its own metadata. Defining `-r`, `-fpsmax`, `-fps_mode` or `-vsync` yourself overrides this and can pair frames with wrong metadata. To change framerate, use `-vf fps=<rate>` instead."
 
+    !!! info "When seeking with the output option `-ss`, `pts_time` keeps the original position in the source _(e.g. starts at `1.0` with `"-ss": "1"`)_. With the faster input seeking _(`"-ffprefixes": ["-ss", "1"]`)_, it counts from the seek point instead."
+
     !!! tip "Enables **Smart Keyframe Extraction**: for workflows like perceptual hashing, scene-change detection, or heavy AI-model inference (YOLO, ResNet, etc.) that only need I-frames, you can skip P/B frames entirely and reduce downstream compute by 10–50×, depending on the source's GOP size."
 
     ```python
