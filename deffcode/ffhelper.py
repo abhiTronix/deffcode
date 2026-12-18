@@ -224,6 +224,7 @@ def extract_device_n_demuxer(
     # initialize params
     devices: list[Any] = []  # handles devices discovered
     req_demuxer: str | None = None  # handle required demuxer
+    hint = ""  # handles likely reason if no devices discovered
 
     # define all valid FFmpeg demuxers w.r.t OS platforms
     valid_demuxers = {"Windows": "dshow", "Darwin": "avfoundation", "Linux": "v4l2"}
@@ -273,66 +274,60 @@ def extract_device_n_demuxer(
             devices = [o.strip() for o in outputs if not (o.startswith("@device"))]
     elif machine_OS == "Linux":
         # get devices if `video4linux` drivers are correctly configured.
-        metadata = check_sp_output(
-            ["v4l2-ctl", "--list-devices"],
-            force_retrieve_stderr=True,
-        )
+        metadata = b""
+        try:
+            metadata = check_sp_output(
+                ["v4l2-ctl", "--list-devices"],
+                force_retrieve_stderr=True,
+            )
+            # blame permissions only if some device exists but isn't accessible
+            if any(not os.access(x, os.R_OK | os.W_OK) for x in Path("/dev").glob("video*")):
+                hint = (
+                    " Permission denied! Add your username to the `video` group to fix this error."
+                )
+        except FileNotFoundError:
+            hint = " Kindly install `v4l-utils` package on your linux machine."
         # decode metadata
         decoded = metadata.decode("utf-8").strip()
-        # check if command executed properly
-        if (
-            not decoded
-            or {"command", "not", "found"}.issubset(decoded.split(" "))
-            or ({"Cannot", "open", "device"}.issubset(decoded.split(" ")) and "):" not in decoded)
-        ):
-            logger.error(
-                "Cannot execute `v4l2-ctl` command. "
-                + (
-                    "Kindly install `v4l-utils` package on your linux machine."
-                    if {"command", "not", "found"}.issubset(decoded.split(" "))
-                    else "Permission denied! Add your username to the `video` group to fix this error."
-                )
-            )
-        else:
-            # clean metadata
-            clean_n_splitted = [
-                x.strip() for x in decoded.split("\n\n") if "/dev/video" in x and "):" in x
-            ]
-            # compile regex
-            finder = re.compile(r"^[a-zA-Z0-9_.\- ]*")
-            # iterate over data
-            for data in clean_n_splitted:
-                # find all valid device names
-                device_name = [dev.strip() for dev in finder.findall(data) if dev]
-                dev_paths = [x.strip() for x in data.split("\n") if "/dev/video" in x]
-                # patch for multiple /dev/video paths for single device
-                if len(dev_paths) > 1:
-                    # warn users about this
-                    verbose and logger.warning(
-                        "Multiple `/dev/video` paths detected for {} device. This might take a while!".format(
-                            device_name
-                        )
+        # clean metadata
+        clean_n_splitted = [
+            x.strip() for x in decoded.split("\n\n") if "/dev/video" in x and "):" in x
+        ]
+        # compile regex
+        finder = re.compile(r"^[a-zA-Z0-9_.\- ]*")
+        # iterate over data
+        for data in clean_n_splitted:
+            # find all valid device names
+            device_name = [dev.strip() for dev in finder.findall(data) if dev]
+            dev_paths = [x.strip() for x in data.split("\n") if "/dev/video" in x]
+            # patch for multiple /dev/video paths for single device
+            if len(dev_paths) > 1:
+                # warn users about this
+                verbose and logger.warning(
+                    "Multiple `/dev/video` paths detected for {} device. This might take a while!".format(
+                        device_name
                     )
-                    # iterate over each device's paths
-                    for path in dev_paths:
-                        # search in path properties
-                        metadata_path = check_sp_output(
-                            ["v4l2-ctl", "--device={}".format(path), "--all"],
-                            timeout=MAX_TIMEOUT_SUBPROCESS,
-                        )
-                        # decode path metadata
-                        decoded_path = metadata_path.decode("utf-8").strip()
-                        if "Width/Height" in decoded_path and "Pixel Format" in decoded_path:
-                            # append once required Width/Height and Pixel Format detected
-                            devices.append({path: device_name})
-                        else:
-                            # skip path otherwise
-                            pass
-                elif len(dev_paths) == 1:
-                    # append path directly if only one
-                    devices.append({dev_paths[0]: device_name})
-                else:
-                    pass
+                )
+                # iterate over each device's paths
+                for path in dev_paths:
+                    # search in path properties
+                    metadata_path = check_sp_output(
+                        ["v4l2-ctl", "--device={}".format(path), "--all"],
+                        timeout=MAX_TIMEOUT_SUBPROCESS,
+                    )
+                    # decode path metadata
+                    decoded_path = metadata_path.decode("utf-8").strip()
+                    if "Width/Height" in decoded_path and "Pixel Format" in decoded_path:
+                        # append once required Width/Height and Pixel Format detected
+                        devices.append({path: device_name})
+                    else:
+                        # skip path otherwise
+                        pass
+            elif len(dev_paths) == 1:
+                # append path directly if only one
+                devices.append({dev_paths[0]: device_name})
+            else:
+                pass
     else:  # Darwin OSes
         # get metadata
         metadata = check_sp_output(
@@ -379,7 +374,7 @@ def extract_device_n_demuxer(
     else:
         # otherwise raise error
         raise RuntimeError(
-            "API unable to discover any valid device(s) connected your machine. Aborting!"
+            "API unable to discover any valid device(s) connected your machine. Aborting!" + hint
         )
 
 

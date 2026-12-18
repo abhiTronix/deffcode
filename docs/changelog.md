@@ -25,6 +25,7 @@ limitations under the License.
 ???+ success "Updates/Improvements"
     - [x] **FFhelper:**
         * Added `kill_process()` helper, stopping the whole FFmpeg process tree on Windows via Windows API _(no slow `taskkill` subprocess)_.
+        * Failed device discovery on Linux now gives its likely reason in the `RuntimeError` itself, instead of logging it.
     - [x] **FFdecoder:**
         * `terminate()` can now be called from multiple threads: later callers wait for the first one, then return the same exit code.
         * `terminate()` now stops FFmpeg before closing its pipes, except when FFmpeg has to finalize `-extra_outputs` or is exiting after stream end.
@@ -33,6 +34,7 @@ limitations under the License.
         * Added coverage for FFmpeg launched through a shim, and for concurrent `terminate()` on a stalled source.
         * Added coverage for `-extract_metadata` on a Variable-Frame-Rate source.
         * Added coverage for metadata probe of endless sources with output options.
+        * Added coverage for failed device discovery on Linux.
     - [x] **Docs:**
         * Documented `-extra_outputs` left unplayable by `terminate()` on a stalled live source _(Windows)_, and its remedies.
 
@@ -40,6 +42,8 @@ limitations under the License.
     - [x] **FFhelper:**
         * Fixed real FFmpeg left running on Windows when FFmpeg is a launcher shim _(e.g. Chocolatey)_, in both `FFdecoder.terminate()` and `check_sp_output()` _(#101)_.
         * Fixed `check_sp_output()` blocking past its `timeout` while an orphaned FFmpeg held its pipes _(#101)_.
+        * Fixed device discovery on Linux crashing with `FileNotFoundError` when `v4l2-ctl` is not installed, instead of suggesting `v4l-utils` package _(#106)_.
+        * Fixed device discovery on Linux blaming `video` group permissions when no camera exists _(#103)_.
     - [x] **FFdecoder:**
         * Fixed `terminate()` raising `AttributeError` when called from two threads at once _(#107)_.
         * Fixed `terminate()` hanging while another thread was reading frames from a stalled source.
