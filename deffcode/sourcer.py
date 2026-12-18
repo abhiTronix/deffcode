@@ -803,7 +803,9 @@ class Sourcer:
                     + ["-i", src]
                 ]
                 + dict2Args(self.__sourcer_params)
-                + ["-f", "null", "-"]
+                # input `-t` above rounds to zero (no limit) on coarse timebases (e.g. `lavfi`
+                # patterns, looped images), so stop endless sources at the first frame too
+                + ["-frames:v", "1", "-f", "null", "-"]
             )
         else:
             meta_cmd = (
