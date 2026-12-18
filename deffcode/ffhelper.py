@@ -488,6 +488,38 @@ def is_valid_url(path: str, url: str | None = None, verbose: bool = False) -> bo
         return False
 
 
+def kill_process(process: sp.Popen, graceful: bool = False) -> None:
+    """
+    ## kill_process
+
+    Stops a running subprocess, without waiting for it to exit. On Windows, its whole
+    process tree is force-stopped, since FFmpeg installed by a package manager (e.g.
+    Chocolatey) can be a launcher shim running the real FFmpeg as its child process.
+
+    Parameters:
+        process (subprocess.Popen): process to be stopped
+        graceful (bool): sends `SIGTERM` instead of `SIGKILL` _(no difference on Windows)_
+    """
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        # absolute path, as Windows looks up bare names in the working directory too
+        taskkill = os.path.join(os.environ["SYSTEMROOT"], "System32", "taskkill.exe")
+        try:
+            if not sp.call(
+                [taskkill, "/F", "/T", "/PID", str(process.pid)],
+                stdin=sp.DEVNULL,
+                stdout=sp.DEVNULL,
+                stderr=sp.DEVNULL,
+                creationflags=sp.CREATE_NO_WINDOW,
+            ):
+                return
+        except OSError:
+            # missing on minimal images (e.g. Nano Server), stop the launched process only
+            pass
+    process.terminate() if graceful else process.kill()
+
+
 def check_sp_output(*args: Any, **kwargs: Any) -> bytes:
     """
     ## check_sp_output
@@ -496,7 +528,8 @@ def check_sp_output(*args: Any, **kwargs: Any) -> bytes:
     requested). On timeout, performs a two-step graceful shutdown — sends
     `SIGTERM` first to allow FFmpeg to flush buffers and release hardware
     resources (decoders, capture devices), then escalates to `SIGKILL` if the
-    process fails to exit within a short grace period.
+    process fails to exit within a short grace period. On Windows, the whole
+    process tree is force-stopped instead.
 
     Parameters:
         args (based on input): Non Keyword Arguments
@@ -539,14 +572,18 @@ def check_sp_output(*args: Any, **kwargs: Any) -> bytes:
             "Attempting graceful termination..."
         )
         # Step 1: polite SIGTERM, give process a chance to clean up
-        process.terminate()
+        kill_process(process, graceful=True)
         try:
             output, stderr = process.communicate(timeout=TERMINATE_TIMEOUT_SUBPROCESS)
         except sp.TimeoutExpired:
             # Step 2: process ignored SIGTERM, force kill
             logger.error("[Pipeline-Error] :: Process unresponsive to SIGTERM. Hard killing...")
-            process.kill()
-            output, stderr = process.communicate()
+            kill_process(process)
+            try:
+                output, stderr = process.communicate(timeout=TERMINATE_TIMEOUT_SUBPROCESS)
+            except sp.TimeoutExpired as e:
+                # an orphaned child process still holds the pipes, so return what was read
+                output, stderr = e.output or b"", e.stderr
 
     retcode = process.poll()
 
