@@ -297,6 +297,45 @@ def test_extract_device_n_demuxer() -> None:
     extract_device_n_demuxer(return_static_ffmpeg(), machine_OS="invalid", verbose=True)
 
 
+@pytest.mark.parametrize(
+    "installed, nodes, accessible, hint",
+    [
+        (False, [], True, "v4l-utils"),  # `v4l2-ctl` not installed (#106)
+        (True, [], False, None),  # no camera (#103)
+        (True, ["/dev/video0"], False, "`video` group"),
+        (True, ["/dev/video0"], True, None),
+    ],
+)
+def test_linux_device_discovery_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    installed: bool,
+    nodes: list[str],
+    accessible: bool,
+    hint: str | None,
+) -> None:
+    """
+    Testing failed device discovery on Linux always raises RuntimeError, with the right hint
+    """
+
+    def v4l2_ctl(*args, **kwargs) -> bytes:
+        if not installed:
+            raise FileNotFoundError("v4l2-ctl")
+        return b"Cannot open device /dev/video0, exiting.\n"
+
+    logs: list[str] = []
+    monkeypatch.setattr(ffhelper.logger, "error", logs.append)
+    monkeypatch.setattr(ffhelper, "get_supported_demuxers", lambda _: ["v4l2"])
+    monkeypatch.setattr(ffhelper, "check_sp_output", v4l2_ctl)
+    monkeypatch.setattr(ffhelper.Path, "glob", lambda *_: iter(nodes))
+    monkeypatch.setattr(ffhelper.os, "access", lambda *_: accessible)
+    with pytest.raises(RuntimeError, match="unable to discover any valid device") as error:
+        extract_device_n_demuxer("ffmpeg", machine_OS="Linux")
+    assert [h for h in ("v4l-utils", "`video` group") if h in str(error.value)] == (
+        [hint] if hint else []
+    )
+    assert not logs
+
+
 def test_get_supported_demuxers_valid() -> None:
     """
     Testing get_supported_demuxers returns a non-empty list when the FFmpeg
