@@ -41,6 +41,7 @@ from .ffhelper import (
     TERMINATE_TIMEOUT_SUBPROCESS,
     get_supported_pixfmts,
     get_supported_vdecoders,
+    kill_process,
 )
 from .sourcer import Sourcer
 from .utils import dict2Args, logger_handler
@@ -171,6 +172,8 @@ class FFdecoder:
 
         # handles termination
         self.__terminate_stream = False
+        # reentrant, as a signal handler can call `terminate()` while it is already running
+        self.__terminate_lock = threading.RLock()
         self.__frames_limit = 0  # user-defined `-frames:v`, 0 means until EOF
 
         # cleans and reformat user-defined parameters
@@ -1257,47 +1260,49 @@ class FFdecoder:
 
     def terminate(self) -> int | None:
         """
-        Safely terminates all processes.
+        Safely terminates all processes. Can be called from multiple threads: later callers wait
+        for the first one, then return the same exit code.
 
         **Returns:** FFmpeg process exit code (also available via `returncode`), or `None` if no process was launched.
         """
-
-        # signal we are closing
-        self.__verbose_logs and logger.debug("Terminating FFdecoder Pipeline...")
-        stream_exhausted = self.__terminate_stream
-        self.__terminate_stream = True
-        self.__stderr_stop.set()
-        # check if no process was initiated at first place
-        if self.__process is None:
-            logger.info("Pipeline already terminated.")
+        with self.__terminate_lock:
+            # signal we are closing
+            self.__verbose_logs and logger.debug("Terminating FFdecoder Pipeline...")
+            stream_exhausted = self.__terminate_stream
+            self.__terminate_stream = True
+            self.__stderr_stop.set()
+            # check if no process was initiated at first place
+            process, stderr_thread = self.__process, self.__stderr_thread
+            if process is None:
+                self.__verbose_logs and logger.info("Pipeline already terminated.")
+                return self.__returncode
+            # Attempt to close pipeline.
+            # close `stdin` output
+            process.stdin and process.stdin.close()
+            # let FFmpeg finalize `-extra_outputs` (trailers/moov) on EPIPE, or exit cleanly
+            # after stream end, before forcing termination; otherwise stop it before closing pipes
+            finalize = bool(self.__extra_outputs) or stream_exhausted
+            finalize or kill_process(process, graceful=True)
+            # close `stdout` output in its own thread, as closing blocks while another thread is
+            # reading it (e.g. a stalled source), and that read only ends once FFmpeg stops
+            closer = threading.Thread(target=process.stdout.close, daemon=True)
+            closer.start()
+            # terminate process if still processing, escalate to kill if unresponsive
+            for graceful in (True, False) if finalize else (False,):
+                try:
+                    process.wait(TERMINATE_TIMEOUT_SUBPROCESS)
+                    break
+                except sp.TimeoutExpired:
+                    kill_process(process, graceful=graceful)
+            process.wait()
+            closer.join(timeout=TERMINATE_TIMEOUT_SUBPROCESS)
+            # join the stderr reader thread (it hits EOF once FFmpeg exits) so it does not outlive
+            # the pipeline, then close `stderr`; closing earlier blocks on the reader's buffer lock
+            if stderr_thread is not None and stderr_thread.is_alive():
+                stderr_thread.join(timeout=2.0)
+            self.__stderr_thread = None
+            process.stderr and process.stderr.close()
+            self.__returncode = process.returncode
+            self.__process = None
+            self.__verbose_logs and logger.info("Pipeline terminated successfully.")
             return self.__returncode
-        # Attempt to close pipeline.
-        # close `stdin` output
-        self.__process.stdin and self.__process.stdin.close()
-        # close `stdout` output
-        self.__process.stdout and self.__process.stdout.close()
-        # let FFmpeg finalize `-extra_outputs` (trailers/moov) on EPIPE, or exit cleanly
-        # after stream end, before forcing termination
-        if self.__extra_outputs or stream_exhausted:
-            try:
-                self.__process.wait(TERMINATE_TIMEOUT_SUBPROCESS)
-            except sp.TimeoutExpired:
-                pass
-        # terminate process if still processing, escalate to kill if unresponsive
-        if self.__process.poll() is None:
-            self.__process.terminate()
-            try:
-                self.__process.wait(TERMINATE_TIMEOUT_SUBPROCESS)
-            except sp.TimeoutExpired:
-                self.__process.kill()
-                self.__process.wait()
-        # join the stderr reader thread (it hits EOF once FFmpeg exits) so it does not outlive
-        # the pipeline, then close `stderr`; closing earlier blocks on the reader's buffer lock
-        if self.__stderr_thread is not None and self.__stderr_thread.is_alive():
-            self.__stderr_thread.join(timeout=2.0)
-        self.__stderr_thread = None
-        self.__process.stderr and self.__process.stderr.close()
-        self.__returncode = self.__process.returncode
-        self.__process = None
-        logger.info("Pipeline terminated successfully.")
-        return self.__returncode
