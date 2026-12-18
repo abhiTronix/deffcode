@@ -130,7 +130,7 @@ decoder.terminate()
 
 - The `showinfo` filter is appended _(not overwritten)_ to any user-supplied `-vf` filter via comma-concatenation, so your existing filter graph is preserved.
 - FFmpeg's stderr is captured with `subprocess.PIPE` regardless of the `verbose` flag — otherwise a verbose pipeline would let stderr leak to the parent tty and starve the metadata reader.
-- The background reader thread is a **daemon**; on [`terminate()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.terminate) the stderr pipe is closed, a stop-event is signalled, and the thread is joined with a 2-second timeout so no pipeline ever outlives the decoder object.
+- The background reader thread is a **daemon**; on [`terminate()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.terminate) FFmpeg is stopped, the thread is joined with a 2-second timeout, and the stderr pipe is closed, so no pipeline ever outlives the decoder object.
 - `metadata_queue.get()` uses a bounded 10-second timeout. If `showinfo` ever stops emitting lines (e.g. an exotic filter chain drops frames), the consumer logs a warning and yields the frame with `meta=None` rather than deadlocking.
 
 &thinsp;
