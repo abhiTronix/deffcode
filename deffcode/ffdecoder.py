@@ -384,7 +384,6 @@ class FFdecoder:
         # metadata queue and reader thread state (populated by __launch_FFdecoderline)
         self.__metadata_queue: queue.Queue[dict[str, Any]] | None = None
         self.__stderr_thread: threading.Thread | None = None
-        self.__stderr_stop = threading.Event()
         if self.__extract_metadata:
             self.__verbose_logs and logger.critical(
                 "Enabling asynchronous `showinfo` per-frame metadata extraction."
@@ -968,6 +967,9 @@ class FFdecoder:
         Internal: marks stream as ended on a short read and, when `-capture_stderr`
         is enabled and FFmpeg exited with a non-zero code, logs the `stderr_tail`.
         """
+        if self.__terminate_stream:
+            # stopped by `terminate()` in another thread, not an FFmpeg failure
+            return
         self.__terminate_stream = True
         if not self.__capture_stderr or self.__process is None:
             return
@@ -1218,7 +1220,6 @@ class FFdecoder:
         if self.__extract_metadata or self.__capture_stderr:
             if self.__extract_metadata:
                 self.__metadata_queue = queue.Queue()
-            self.__stderr_stop.clear()
             self.__stderr_thread = threading.Thread(target=self.__read_stderr, daemon=True)
             self.__stderr_thread.start()
 
@@ -1227,14 +1228,13 @@ class FFdecoder:
         Internal: background daemon that appends FFmpeg stderr lines to `__stderr_tail`
         (echoing them when verbose), and parses `showinfo` lines into per-frame metadata
         dicts on `__metadata_queue` when `-extract_metadata` is enabled.
-        Exits when FFmpeg closes stderr or when `__stderr_stop` is signalled.
+        Exits only when FFmpeg closes stderr, as FFmpeg blocks (e.g. while finalizing
+        `-extra_outputs`) once nothing reads it.
         """
         assert self.__process is not None and self.__process.stderr is not None
         stderr = self.__process.stderr
         try:
             for line in iter(stderr.readline, b""):
-                if self.__stderr_stop.is_set():
-                    break
                 decoded = line.decode("utf-8", errors="ignore")
                 self.__stderr_tail.append(decoded.rstrip())
                 # echo so verbose console output stays unchanged
@@ -1270,7 +1270,6 @@ class FFdecoder:
             self.__verbose_logs and logger.debug("Terminating FFdecoder Pipeline...")
             stream_exhausted = self.__terminate_stream
             self.__terminate_stream = True
-            self.__stderr_stop.set()
             # check if no process was initiated at first place
             process, stderr_thread = self.__process, self.__stderr_thread
             if process is None:
