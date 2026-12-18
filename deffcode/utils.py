@@ -31,9 +31,6 @@ from typing import Any
 
 from colorlog import ColoredFormatter
 
-# import internal packages
-from .version import __version__
-
 
 def strip_url_credentials(text: str) -> str:
     """
@@ -126,8 +123,6 @@ logger = logging.getLogger("Utilities")
 logger.propagate = False
 logger.addHandler(logger_handler())
 logger.setLevel(logging.DEBUG)
-# log current version for debugging
-logger.info("Running DeFFcode Version: {}".format(str(__version__)))
 
 
 def dict2Args(param_dict: dict[str, Any]) -> list[str]:

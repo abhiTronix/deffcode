@@ -35,6 +35,7 @@ limitations under the License.
         * Added coverage for `-extract_metadata` on a Variable-Frame-Rate source.
         * Added coverage for metadata probe of endless sources with output options.
         * Added coverage for failed device discovery on Linux.
+        * Added coverage for silent import.
     - [x] **Docs:**
         * Documented `-extra_outputs` left unplayable by `terminate()` on a stalled live source _(Windows)_, and its remedies.
 
@@ -50,6 +51,8 @@ limitations under the License.
         * Fixed `-extra_outputs` files left unfinalized _(e.g. `moov atom not found`)_ on early `terminate()` with `-extract_metadata`.
         * Fixed `terminate()` logging at INFO level with `verbose=False` _(#102)_.
         * Fixed `-extract_metadata` pairing frames with wrong metadata, then stalling 10 seconds per frame, when FFmpeg duplicates frames _(e.g. Variable-Frame-Rate sources, or `-skip_frame nokey`)_ _(#104)_.
+    - [x] **Utilities:**
+        * Fixed DeFFcode version being logged on every import. It's now logged only with `verbose=True` _(#102)_.
     - [x] **Sourcer:**
         * Fixed metadata probe taking 10 seconds on endless sources _(e.g. `lavfi` patterns, or looped images)_ when an output option like `-vf` is defined _(#105)_.
 
