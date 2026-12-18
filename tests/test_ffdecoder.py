@@ -518,17 +518,18 @@ def test_concurrent_terminate_stalled_source(monkeypatch: pytest.MonkeyPatch) ->
     """
     `terminate()` called from two threads (#107), while a third one is blocked reading
     a stalled source, must stop FFmpeg, return same exit code in both, and end the
-    blocked generator, without any INFO log when `verbose=False` (#102).
+    blocked generator, without any INFO log when `verbose=False` (#102), or reporting
+    it as an FFmpeg failure. Uses system `PATH` FFmpeg, a launcher shim with Chocolatey (#101).
     """
     decoder = FFdecoder(
         "testsrc=size=640x480:rate=0.01",
         source_demuxer="lavfi",
         frame_format="bgr24",
-        custom_ffmpeg=return_static_ffmpeg(),
-        **{"-ffprefixes": ["-re"]},
+        **{"-ffprefixes": ["-re"], "-capture_stderr": True},
     ).formulate()
-    infos: list[str] = []
-    monkeypatch.setattr(ffdecoder_module.logger, "info", infos.append)
+    logs: list[str] = []
+    monkeypatch.setattr(ffdecoder_module.logger, "info", logs.append)
+    monkeypatch.setattr(ffdecoder_module.logger, "error", logs.append)
     retcodes: list[int | None] = []
     barrier = threading.Barrier(2)
 
@@ -549,7 +550,7 @@ def test_concurrent_terminate_stalled_source(monkeypatch: pytest.MonkeyPatch) ->
         f"Test failed - unexpected exit codes: {retcodes}"
     )
     assert decoder.returncode is not None, "Test failed - exit code missing"
-    assert not infos, f"Test failed - logged without verbose: {infos}"
+    assert not logs, f"Test failed - unexpected logs: {logs}"
 
 
 def test_metadata_invalid_type_discarded() -> None:
@@ -1317,7 +1318,8 @@ def test_extra_outputs(ffparams: dict[str, Any], side_files: list[str], width: i
             remove_file_safe(side)
 
 
-def test_extra_outputs_early_terminate() -> None:
+@pytest.mark.parametrize("extract_metadata", [False, True])
+def test_extra_outputs_early_terminate(extract_metadata: bool) -> None:
     """
     Terminating mid-stream must still leave a valid (finalized) side `.mp4`
     """
@@ -1329,7 +1331,10 @@ def test_extra_outputs_early_terminate() -> None:
             return_testvideo_path(fmt="av"),
             frame_format="bgr24",
             custom_ffmpeg=return_static_ffmpeg(),
-            **{"-extra_outputs": ["-y", "-map", "0:v", "-c:v", "libx264", side]},
+            **{
+                "-extra_outputs": ["-y", "-map", "0:v", "-c:v", "libx264", side],
+                "-extract_metadata": extract_metadata,
+            },
         ).formulate()
         for num, frame in enumerate(decoder.generateFrame()):
             if frame is None or num == 9:
