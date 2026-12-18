@@ -302,8 +302,9 @@ def test_extract_device_n_demuxer() -> None:
     [
         (False, [], True, "v4l-utils"),  # `v4l2-ctl` not installed (#106)
         (True, [], False, None),  # no camera (#103)
-        (True, ["/dev/video0"], False, "`video` group"),
-        (True, ["/dev/video0"], True, None),
+        (True, ["/dev/missing"], False, None),  # dangling symlink, still no camera
+        (True, [__file__], False, "`video` group"),  # any existing path stands in for a device
+        (True, [__file__], True, None),
     ],
 )
 def test_linux_device_discovery_failure(
