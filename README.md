@@ -380,18 +380,18 @@ It is something I am doing with my own free time. But so much more needs to be d
 
 Here is a Bibtex entry you can use to cite this project in a publication:
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25120411.svg)](https://doi.org/10.5281/zenodo.25120411)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25381407.svg)](https://doi.org/10.5281/zenodo.25381407)
 
 ```BibTeX
 @software{deffcode,
   author       = {Abhishek Thakur},
-  title        = {abhiTronix/deffcode: v0.3.1},
+  title        = {abhiTronix/deffcode: v0.3.2},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {v0.3.1},
-  doi          = {10.5281/zenodo.25120411},
-  url          = {https://doi.org/10.5281/zenodo.25120411},
+  version      = {v0.3.2},
+  doi          = {10.5281/zenodo.25381407},
+  url          = {https://doi.org/10.5281/zenodo.25381407},
 }
 ```
 
