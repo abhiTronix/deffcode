@@ -24,7 +24,7 @@ limitations under the License.
 
 ???+ success "Updates/Improvements"
     - [x] **FFhelper:**
-        * Added `kill_process()` helper, stopping the whole FFmpeg process tree on Windows.
+        * Added `kill_process()` helper, stopping the whole FFmpeg process tree on Windows via Windows API _(no slow `taskkill` subprocess)_.
     - [x] **FFdecoder:**
         * `terminate()` can now be called from multiple threads: later callers wait for the first one, then return the same exit code.
         * `terminate()` now stops FFmpeg before closing its pipes, except when FFmpeg has to finalize `-extra_outputs` or is exiting after stream end.
@@ -38,6 +38,7 @@ limitations under the License.
     - [x] **FFdecoder:**
         * Fixed `terminate()` raising `AttributeError` when called from two threads at once _(#107)_.
         * Fixed `terminate()` hanging while another thread was reading frames from a stalled source.
+        * Fixed `-extra_outputs` files left unfinalized _(e.g. `moov atom not found`)_ on early `terminate()` with `-extract_metadata`.
         * Fixed `terminate()` logging at INFO level with `verbose=False` _(#102)_.
 
 &nbsp;
