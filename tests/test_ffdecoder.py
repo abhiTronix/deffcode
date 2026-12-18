@@ -24,6 +24,7 @@ from __future__ import annotations
 import functools
 import http.server
 import io
+import itertools
 import json
 import logging
 import os
@@ -374,6 +375,49 @@ def test_extract_metadata_preserves_user_vf() -> None:
         pytest.fail(str(e))
     finally:
         decoder is not None and decoder.terminate()
+
+
+@pytest.mark.parametrize(
+    "ffparams, forced_rate, n_warnings",
+    [
+        ({}, False, 0),
+        ({"-vf": "hflip"}, True, 0),  # FFdecoder's own `-r` conflicts with passthrough
+        ({"-r": 30}, False, 1),  # user-defined rate is kept
+    ],
+)
+def test_extract_metadata_vfr(
+    monkeypatch: pytest.MonkeyPatch,
+    ffparams: dict[str, Any],
+    forced_rate: bool,
+    n_warnings: int,
+) -> None:
+    """
+    Every frame of a Variable-Frame-Rate source must come with its own metadata, as FFmpeg
+    duplicates frames after `showinfo` to keep a constant rate by default (#104)
+    """
+    # 40 frames: 1s at 30 fps then 1s at 10 fps, with luma as 4x its number at 30 fps
+    source = "color=s=64x64:r=30:d=2,format=gray,geq=lum=4*N,select=lt(n\\,30)+not(mod(n\\,3))"
+    warnings: list[str] = []
+    monkeypatch.setattr(ffdecoder_module.logger, "warning", warnings.append)
+    decoder = FFdecoder(
+        source,
+        source_demuxer="lavfi",
+        frame_format="gray",
+        custom_ffmpeg=return_static_ffmpeg(),
+        **{"-extract_metadata": True, **ffparams},
+    )
+    if forced_rate:
+        # as with filters without fixed rate
+        decoder.metadata = {"output_framerate": 0.0}
+    with decoder:
+        pairs = list(itertools.islice(decoder.generateFrame(), 40))
+        ended = n_warnings or next(decoder.generateFrame(), None) is None
+    assert len([w for w in warnings if "-vf fps=" in w]) == n_warnings
+    assert len(pairs) == 40 and ended
+    if not n_warnings:
+        assert [round(meta["pts_time"] * 30) for _, meta in pairs] == [
+            round(frame.mean() / 4) for frame, _ in pairs
+        ]
 
 
 def test_extract_metadata_invalid_type() -> None:

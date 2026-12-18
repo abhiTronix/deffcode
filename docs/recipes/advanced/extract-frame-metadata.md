@@ -129,6 +129,7 @@ decoder.terminate()
 ## Implementation notes
 
 - The `showinfo` filter is appended _(not overwritten)_ to any user-supplied `-vf` filter via comma-concatenation, so your existing filter graph is preserved.
+- Frames pass through as-is _(`-fps_mode passthrough`, or `-vsync passthrough` before FFmpeg 5.1)_, as FFmpeg otherwise duplicates or drops frames **after** `showinfo` to keep a constant framerate, pairing them with wrong metadata. Defining `-r`, `-fpsmax`, `-fps_mode` or `-vsync` yourself overrides this. To change framerate, use `-vf fps=<rate>` instead.
 - FFmpeg's stderr is captured with `subprocess.PIPE` regardless of the `verbose` flag — otherwise a verbose pipeline would let stderr leak to the parent tty and starve the metadata reader.
 - The background reader thread is a **daemon**; on [`terminate()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.terminate) FFmpeg is stopped, the thread is joined with a 2-second timeout, and the stderr pipe is closed, so no pipeline ever outlives the decoder object.
 - `metadata_queue.get()` uses a bounded 10-second timeout. If `showinfo` ever stops emitting lines (e.g. an exotic filter chain drops frames), the consumer logs a warning and yields the frame with `meta=None` rather than deadlocking.

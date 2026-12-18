@@ -39,6 +39,7 @@ import numpy as np
 # import utils packages
 from .ffhelper import (
     TERMINATE_TIMEOUT_SUBPROCESS,
+    check_sp_output,
     get_supported_pixfmts,
     get_supported_vdecoders,
     kill_process,
@@ -844,6 +845,22 @@ class FFdecoder:
                 else:
                     existing_vf = output_params.get("-vf", "")
                     output_params["-vf"] = f"{existing_vf},showinfo" if existing_vf else "showinfo"
+                    # FFmpeg duplicates/drops frames after `showinfo` to keep a constant rate,
+                    # so frames must pass through as-is to match their metadata
+                    if {"-r", "-fpsmax", "-fps_mode", "-vsync"}.intersection(
+                        key.split(":")[0] for key in self.__extra_params
+                    ):
+                        logger.warning(
+                            "User-defined `-r`, `-fpsmax`, `-fps_mode` or `-vsync` can duplicate or drop frames after their metadata is extracted. Use `-vf fps=<rate>` instead to change framerate."
+                        )
+                    else:
+                        # conflicts with the rate forced above
+                        output_params.pop("-r", None)
+                        # `-fps_mode` needs FFmpeg 5.1+, which deprecated (later removed) `-vsync`
+                        options = check_sp_output([self.__ffmpeg, "-hide_banner", "-h", "long"])
+                        output_params["-fps_mode" if b"-fps_mode" in options else "-vsync"] = (
+                            "passthrough"
+                        )
 
             # log Mode of Operation
             self.__verbose_logs and logger.critical(

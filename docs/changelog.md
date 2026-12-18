@@ -28,8 +28,10 @@ limitations under the License.
     - [x] **FFdecoder:**
         * `terminate()` can now be called from multiple threads: later callers wait for the first one, then return the same exit code.
         * `terminate()` now stops FFmpeg before closing its pipes, except when FFmpeg has to finalize `-extra_outputs` or is exiting after stream end.
+        * `-extract_metadata` now yields exactly the source's own frames _(`-fps_mode passthrough`)_, and warns if `-r`, `-fpsmax`, `-fps_mode` or `-vsync` is defined.
     - [x] **Tests:**
         * Added coverage for FFmpeg launched through a shim, and for concurrent `terminate()` on a stalled source.
+        * Added coverage for `-extract_metadata` on a Variable-Frame-Rate source.
     - [x] **Docs:**
         * Documented `-extra_outputs` left unplayable by `terminate()` on a stalled live source _(Windows)_, and its remedies.
 
@@ -42,6 +44,7 @@ limitations under the License.
         * Fixed `terminate()` hanging while another thread was reading frames from a stalled source.
         * Fixed `-extra_outputs` files left unfinalized _(e.g. `moov atom not found`)_ on early `terminate()` with `-extract_metadata`.
         * Fixed `terminate()` logging at INFO level with `verbose=False` _(#102)_.
+        * Fixed `-extract_metadata` pairing frames with wrong metadata, then stalling 10 seconds per frame, when FFmpeg duplicates frames _(e.g. Variable-Frame-Rate sources, or `-skip_frame nokey`)_ _(#104)_.
 
 &nbsp;
 
