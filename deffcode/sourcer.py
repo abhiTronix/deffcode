@@ -45,6 +45,7 @@ from .ffhelper import (
 
 # import utils packages
 from .utils import dict2Args, logger_handler, strip_url_credentials, validate_device_index
+from .version import __version__
 
 # define logger
 logger = logging.getLogger("Sourcer")
@@ -125,6 +126,8 @@ class Sourcer:
         self.__verbose_logs = (  # enable verbose if specified
             verbose if (verbose and isinstance(verbose, bool)) else False
         )
+        # log current version for debugging
+        self.__verbose_logs and logger.info("Running DeFFcode Version: {}".format(__version__))
 
         # handle metadata received
         self.__ffsp_output = None

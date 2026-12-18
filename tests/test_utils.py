@@ -24,6 +24,8 @@ from __future__ import annotations
 import io
 import logging
 import os
+import subprocess
+import sys
 import tempfile
 from os.path import expanduser
 from typing import Any
@@ -31,6 +33,8 @@ from typing import Any
 import pytest
 
 from deffcode.utils import delete_file_safe, dict2Args, logger_handler, strip_url_credentials
+
+from .essentials import return_static_ffmpeg
 
 # define test logger
 logger = logging.getLogger("Test_Utilities")
@@ -183,3 +187,14 @@ def test_delete_file_safe(file_path: str, result: bool) -> None:
             pytest.fail(str(e))
         else:
             pytest.xfail(str(e))
+
+
+def test_silent_import() -> None:
+    """
+    Testing version is logged only with `verbose=True`, and never on import (#102)
+    """
+    code = "from deffcode import Sourcer; Sourcer('x', custom_ffmpeg={!r}, verbose={})"
+    for verbose in (False, True):
+        cmd = [sys.executable, "-c", code.format(return_static_ffmpeg(), verbose)]
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        assert ("Running DeFFcode Version" in result.stderr) is verbose
