@@ -429,6 +429,7 @@ def test_extract_metadata_vfr(
         ({"-ss": "1000ms", "-to": "1.5"}, range(30, 45)),  # `-to` is a source position
         ({"-ss": "1", "-t": "0.5", "-vf": "hflip"}, range(30, 45)),
         ({"-clones": ["-ss", "1"]}, range(30, 60)),  # also inside lists
+        ({"-tag:v": "-ss", "-vf": "hflip"}, range(60)),  # a value, not the option
     ],
 )
 def test_extract_metadata_seek(ffparams: dict[str, Any], expected: range) -> None:
