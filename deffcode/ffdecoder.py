@@ -858,9 +858,14 @@ class FFdecoder:
                         output_params.pop("-r", None)
                         # `-fps_mode` needs FFmpeg 5.1+, which deprecated (later removed) `-vsync`
                         options = check_sp_output([self.__ffmpeg, "-hide_banner", "-h", "long"])
-                        output_params["-fps_mode" if b"-fps_mode" in options else "-vsync"] = (
-                            "passthrough"
-                        )
+                        if b"-fps_mode" in options:
+                            output_params["-fps_mode"] = "passthrough"
+                        else:
+                            output_params["-vsync"] = "passthrough"
+                            # unlike `-fps_mode`, `-vsync` applies to every output
+                            self.__extra_outputs and logger.warning(
+                                "`-extract_metadata` also disables framerate conversion in `-extra_outputs` on FFmpeg older than 5.1. Use `-vf fps=<rate>` instead of `-r` in them."
+                            )
 
             # log Mode of Operation
             self.__verbose_logs and logger.critical(
