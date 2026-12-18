@@ -23,7 +23,10 @@ from __future__ import annotations
 
 import logging
 import os
+import subprocess
+import sys
 import tempfile
+import time
 
 import pytest
 
@@ -35,6 +38,7 @@ from deffcode.ffhelper import (
     get_valid_ffmpeg_path,
     is_valid_image_seq,
     is_valid_url,
+    kill_process,
     validate_ffmpeg,
     validate_imgseqdir,
 )
@@ -147,8 +151,6 @@ def test_check_sp_output_graceful_timeout() -> None:
     terminated within roughly `timeout + grace_period` seconds and must NOT
     raise CalledProcessError (timeout kills are bypassed by design).
     """
-    import time
-
     # null source → null sink loop runs forever; ensures we hit the timeout
     cmd = [
         return_static_ffmpeg(),
@@ -173,6 +175,43 @@ def test_check_sp_output_graceful_timeout() -> None:
     assert isinstance(output, bytes), "Expected bytes return on graceful timeout"
     # must complete within timeout + 2s grace + reasonable overhead
     assert elapsed < timeout + 5.0, f"Process took {elapsed:.2f}s — graceful shutdown likely stuck"
+
+
+def _shim_cmd(duration: int) -> list[str]:
+    """
+    Returns a realtime FFmpeg command launched through a parent process, like the
+    launcher shims of package managers (e.g. Chocolatey) do.
+    """
+    shim = "import subprocess, sys; sys.exit(subprocess.call(sys.argv[1:]))"
+    ffmpeg_cmd = ["-re", "-f", "lavfi", "-i", "testsrc=size=64x64", "-f", "rawvideo", "-t"]
+    return [sys.executable, "-c", shim, return_static_ffmpeg(), *ffmpeg_cmd, str(duration), "-"]
+
+
+@pytest.mark.skipif(not is_windows, reason="process tree is only stopped on Windows")
+@pytest.mark.parametrize("graceful", [True, False])
+def test_kill_process_tree(graceful: bool) -> None:
+    """
+    Testing kill_process stops the real FFmpeg too, when launched through a shim (#101).
+    """
+    process = subprocess.Popen(_shim_cmd(60), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    # wait until real FFmpeg is running
+    assert process.stdout.read(1), "Test failed - FFmpeg never started"
+    kill_process(process, graceful=graceful)
+    # `stdout` only reaches EOF once real FFmpeg is gone
+    process.communicate(timeout=10)
+    # must be a no-op on an exited process
+    kill_process(process)
+
+
+def test_check_sp_output_shim_timeout() -> None:
+    """
+    Testing `timeout` bounds the call, even if real FFmpeg outlives its launcher shim (#101).
+    """
+    start = time.monotonic()
+    output = check_sp_output(_shim_cmd(20), timeout=1.0)
+    elapsed = time.monotonic() - start
+    assert isinstance(output, bytes), "Expected bytes return on timeout"
+    assert elapsed < 12.0, f"Process took {elapsed:.2f}s - timeout not honored"
 
 
 @pytest.mark.parametrize(
