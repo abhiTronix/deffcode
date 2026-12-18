@@ -20,7 +20,7 @@ limitations under the License.
 
 # Release Notes
 
-## v0.3.2 (In Progress)
+## v0.3.2 (2026-12-18) :material-new-box:
 
 ???+ success "Updates/Improvements"
     - [x] **FFhelper:**
@@ -38,6 +38,7 @@ limitations under the License.
         * Added coverage for silent import.
     - [x] **Docs:**
         * Documented `-extra_outputs` left unplayable by `terminate()` on a stalled live source _(Windows)_, and its remedies.
+        * Updated docs announcement banner for v0.3.2 release.
 
 ??? bug "Bug-fixes"
     - [x] **FFhelper:**
@@ -57,13 +58,19 @@ limitations under the License.
     - [x] **Sourcer:**
         * Fixed metadata probe taking 10 seconds on endless sources _(e.g. `lavfi` patterns, or looped images)_ when an output option like `-vf` is defined _(#105)_.
 
-&nbsp;
+??? question "Pull Requests"
+    * PR #112
+    * PR #111
+    * PR #109
+    * PR #108
 
 &nbsp;
 
-## v0.3.1 (2026-12-12) :material-new-box:
+&nbsp;
 
-???+ new "New Features"
+## v0.3.1 (2026-12-12)
+
+??? new "New Features"
     - [x] **Sourcer:**
         * Added `source_video_profile` metadata key, reporting the codec profile _(e.g. `Main 10`, `High 4:4:4 Predictive`)_.
         * Added `source_video_field_order` metadata key, reporting interlacing _(`progressive`, `top first`, `bottom first`, `top coded first (swapped)`, `bottom coded first (swapped)`, or `""` when untagged)_.
