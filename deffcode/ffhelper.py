@@ -488,6 +488,68 @@ def is_valid_url(path: str, url: str | None = None, verbose: bool = False) -> bo
         return False
 
 
+def _stop_process_tree(pid: int, created_after: int = 0) -> None:
+    """
+    Internal (Windows only): force-stops a process and all its child processes. Calls Windows API
+    directly, as spawning `taskkill` takes ~0.5s.
+
+    Parameters:
+        pid (int): process ID
+        created_after (int): skips process created before this time _(Windows FILETIME)_, since
+            an unrelated process can have a parent ID that Windows has reused
+    """
+    import ctypes
+    from ctypes import byref, wintypes
+
+    class ProcessEntry(ctypes.Structure):  # `PROCESSENTRY32W`
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * wintypes.MAX_PATH),
+        ]
+
+    # own instance, so that `ctypes.windll` shared with other libraries stays untouched
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+
+    # list running processes before stopping any, as stopping a launcher can end its child
+    # too, which then no longer leads to the real FFmpeg
+    parents = {}
+    snapshot = wintypes.HANDLE(kernel32.CreateToolhelp32Snapshot(0x2, 0))  # TH32CS_SNAPPROCESS
+    entry = ProcessEntry(dwSize=ctypes.sizeof(ProcessEntry))
+    found = kernel32.Process32FirstW(snapshot, byref(entry))
+    while found:
+        parents[entry.th32ProcessID] = entry.th32ParentProcessID
+        found = kernel32.Process32NextW(snapshot, byref(entry))
+    kernel32.CloseHandle(snapshot)
+
+    handles = []
+    tree = [(pid, created_after)]
+    for pid, created_after in tree:  # grows with child processes
+        # PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION
+        handle = wintypes.HANDLE(kernel32.OpenProcess(0x0001 | 0x1000, False, wintypes.DWORD(pid)))
+        if not handle:
+            continue
+        created, *others = (ctypes.c_ulonglong() for _ in range(4))
+        kernel32.GetProcessTimes(handle, byref(created), *map(byref, others))
+        if created.value < created_after:
+            kernel32.CloseHandle(handle)
+            continue
+        handles.append(handle)
+        tree += [(child, created.value) for child, parent in parents.items() if parent == pid]
+    for handle in handles:
+        kernel32.TerminateProcess(handle, 1)
+        kernel32.CloseHandle(handle)
+
+
 def kill_process(process: sp.Popen, graceful: bool = False) -> None:
     """
     ## kill_process
@@ -503,21 +565,9 @@ def kill_process(process: sp.Popen, graceful: bool = False) -> None:
     if process.poll() is not None:
         return
     if os.name == "nt":
-        # absolute path, as Windows looks up bare names in the working directory too
-        taskkill = os.path.join(os.environ["SYSTEMROOT"], "System32", "taskkill.exe")
-        try:
-            if not sp.call(
-                [taskkill, "/F", "/T", "/PID", str(process.pid)],
-                stdin=sp.DEVNULL,
-                stdout=sp.DEVNULL,
-                stderr=sp.DEVNULL,
-                creationflags=sp.CREATE_NO_WINDOW,
-            ):
-                return
-        except OSError:
-            # missing on minimal images (e.g. Nano Server), stop the launched process only
-            pass
-    process.terminate() if graceful else process.kill()
+        _stop_process_tree(process.pid)
+    else:
+        process.terminate() if graceful else process.kill()
 
 
 def check_sp_output(*args: Any, **kwargs: Any) -> bytes:
