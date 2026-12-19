@@ -1758,6 +1758,7 @@ def test_stabilize_sources(
         ("three_frames.mp4", {"-stabilize": True, "-filter_complex": "[0:v]null"}),
         ("three_frames.mp4", {"-stabilize": {"shakiness": 99}}),  # fails detection pass
         ("three_frames.mp4", {"-stabilize": {"foo": 1}}),  # fails transform pass
+        ("three_frames.mp4", {"-stabilize": {"smoothing": "\0"}}),  # fails to launch it
         ("three_frames.mp4", {"-stabilize": True, "-no_vidstab": True}),
     ],
 )
@@ -1905,7 +1906,9 @@ def test_stabilize_no_temp_directory(
     assert len(_unstabilized(vidstab_warnings)) == 1
 
 
-@pytest.mark.parametrize("value, enabled", [("0", False), (0, False), (False, False), ("1", True)])
+@pytest.mark.parametrize(
+    "value, enabled", [("0", False), ("0.0", False), (0, False), (False, False), ("10", True)]
+)
 def test_stabilize_tripod(value: Any, enabled: bool, vidstab_passes: list[list[str]]) -> None:
     """
     Testing `tripod` is enabled in the second pass by non-zero values only
