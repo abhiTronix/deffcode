@@ -100,6 +100,14 @@ download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/BigBuck
 download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/jellyfish-50-mbps-hd-h264.mkv -o 50_mbps_hd_h264.mkv
 download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/jellyfish-90-mbps-hd-hevc-10bit.mkv -o 90_mbps_hd_hevc_10bit.mkv
 download https://github.com/abhiTronix/Imbakup/releases/download/vid-001/jellyfish-120-mbps-4k-uhd-h264.mkv -o 120_mbps_4k_uhd_h264.mkv
+echo "Downloading Stabilization Test-Data..."
+mkdir -p vidstab
+download https://gitlab.com/abhiTronix/Imbakup/-/raw/master/Images/example4_train_input.mp4 -o vidstab/shaky.mp4
+for CLIP in normal.mp4 black.mp4 noise.mp4 cuts_black.mp4 one_frame.mp4 three_frames.mp4 \
+  tiny_16x16.mp4 tiny_64x64.mp4 odd_420.mkv odd_444.mp4 size_change.ts vfr.mp4 rotated.mp4 \
+  interlaced.mp4 anamorphic.mp4 ten_bit422.mkv gray.mkv anim.gif corrupt.ts truncated.ts raw.h264; do
+  download "https://abhitronix.github.io/html/vidstab_tests/$CLIP" -o "vidstab/$CLIP"
+done
 echo "Done Downloading Test-Data!"
 
 if [ "$OS_NAME" = "linux" ]; then
