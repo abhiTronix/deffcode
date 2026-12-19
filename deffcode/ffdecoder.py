@@ -1272,11 +1272,8 @@ class FFdecoder:
         # `vid.stab` can crash FFmpeg on packed RGB frames (e.g. PNG sequence), so feed planar ones
         chain = [output_params["-vf"]] if output_params.get("-vf") else []
         chain.append("format=yuv420p|yuv422p|yuv444p|yuva420p|gray")
-        # decoding options, so that both passes filter the same frames, but only decoding itself
-        # must report its progress
-        params = {
-            k: v for k, v in output_params.items() if k not in ("-pix_fmt", "-s", "-progress")
-        }
+        # decoding options, so that both passes filter the same frames
+        params = {k: v for k, v in output_params.items() if k not in ("-pix_fmt", "-s")}
         self.__verbose_logs and logger.info("Detecting camera motion for stabilization...")
         # detect motion, then try transforming one frame to validate its options too
         for name, args, limit in (
@@ -1284,7 +1281,7 @@ class FFdecoder:
             ("vidstabtransform", {"input": trf, **transform}, {"-frames:v": 1}),
         ):
             graph = ",".join([*chain, "{}={}".format(name, _filter_args(args))])
-            result = sp.run(
+            cmd = (
                 [self.__ffmpeg, "-hide_banner", "-nostats", "-loglevel", "error"]
                 + self.__ffmpeg_prefixes
                 + dict2Args(input_params)
@@ -1292,7 +1289,14 @@ class FFdecoder:
                 + ["-i", meta["source"]]
                 + dict2Args({**params, "-vf": graph, **limit})
                 # same muxer as decoding, as FFmpeg duplicates/drops frames depending on it
-                + ["-f", "rawvideo", "-"],
+                + ["-f", "rawvideo", "-"]
+            )
+            # only decoding itself must report its progress (`-clones` etc. can carry it too)
+            while "-progress" in cmd:
+                index = cmd.index("-progress")
+                del cmd[index : index + 2]
+            result = sp.run(
+                cmd,
                 stdin=sp.DEVNULL,
                 stdout=sp.DEVNULL,
                 stderr=sp.PIPE,
