@@ -1890,6 +1890,32 @@ def test_stabilize_failed_launch(
     assert not list(tmp_path.iterdir())
 
 
+def test_stabilize_terminated(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Testing decoding isn't launched, if `terminate()` was called while detecting camera motion
+    """
+    ffmpeg = return_static_ffmpeg()
+    source = os.path.join(os.path.dirname(return_testvideo_path()), "vidstab", "three_frames.mp4")
+    decoder = FFdecoder(source, custom_ffmpeg=ffmpeg, **{"-stabilize": True})
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    run = subprocess.run
+
+    def terminate_during(cmd: list[str], **kwargs: Any) -> Any:
+        thread = threading.Thread(target=decoder.terminate)
+        thread.start()
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", terminate_during)
+    decoder.formulate()
+    launched = decoder._FFdecoder__process is not None
+    decoder.terminate()
+    assert not launched
+    assert not list(decoder.generateFrame())
+    assert not list(tmp_path.iterdir())
+
+
 def test_stabilize_no_temp_directory(
     vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1907,7 +1933,18 @@ def test_stabilize_no_temp_directory(
 
 
 @pytest.mark.parametrize(
-    "value, enabled", [("0", False), ("0.0", False), (0, False), (False, False), ("10", True)]
+    "value, enabled",
+    [
+        ("0", False),
+        ("0.0", False),
+        ("-0", False),
+        ("0e0", False),
+        (0, False),
+        (False, False),
+        (True, True),
+        ("10", True),
+        ("5+5", True),
+    ],
 )
 def test_stabilize_tripod(value: Any, enabled: bool, vidstab_passes: list[list[str]]) -> None:
     """

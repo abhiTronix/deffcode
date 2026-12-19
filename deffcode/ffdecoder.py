@@ -933,8 +933,13 @@ class FFdecoder:
                     )
                 )
 
-                # compose the Pipeline using formulated FFmpeg parameters
-                self.__launch_FFdecoderline(input_params, output_params)
+                # `terminate()` from another thread either finds the process, or prevents its launch
+                with self.__terminate_lock:
+                    if self.__terminate_stream:
+                        self.__stabilize_dir and self.__stabilize_dir.cleanup()
+                    else:
+                        # compose the Pipeline using formulated FFmpeg parameters
+                        self.__launch_FFdecoderline(input_params, output_params)
             except BaseException:
                 # `terminate()` removes camera motion file only if there is a process
                 self.__stabilize_dir and self.__stabilize_dir.cleanup()
@@ -1255,7 +1260,11 @@ class FFdecoder:
         # `vid.stab` 1.3+ defaults to `opt`, zooming 15% in even on steady videos, older to `gauss`
         transform = {"optalgo": "gauss"}
         transform |= {k: v for k, v in options.items() if k not in _VIDSTAB_DETECT}
-        if str(detect.get("tripod") or 0).strip("0."):  # any zero, e.g. `"0.0"`, disables it
+        try:
+            tripod = round(float(detect.get("tripod") or 0))  # any zero, e.g. `"-0"`, disables it
+        except (TypeError, ValueError, OverflowError):
+            tripod = 1  # not a plain number, so leave it to FFmpeg
+        if tripod:
             transform["tripod"] = 1  # a flag here, but reference frame number in `vidstabdetect`
         try:
             self.__stabilize_dir = tempfile.TemporaryDirectory(
