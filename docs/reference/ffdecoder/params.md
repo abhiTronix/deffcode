@@ -852,7 +852,7 @@ These parameters are discussed below:
 
     !!! warning "If stabilization isn't possible, a warning is logged and the **original frames** are decoded. This happens with FFmpeg compiled without `--enable-libvidstab`, live or endless sources and sources without a duration _(as they must be read twice)_, multiple inputs, `-filter_complex`, and invalid options."
 
-    !!! warning "`formulate()` **blocks** until the first pass ends, which can take minutes for long videos, and `terminate()` can't stop it. Use `-frames:v` to shorten it."
+    !!! warning "`formulate()` **blocks** until the first pass ends, which can take minutes for long videos, and `terminate()` can't stop it, but only prevents decoding after it. Use `-frames:v` to shorten it."
 
     !!! info "The `optalgo` option defaults to `gauss` here, as FFmpeg's own default `opt` zooms even steady video in by about 15% with vid.stab 1.3 and newer. Use `{"optalgo": "opt"}` to switch."
 
