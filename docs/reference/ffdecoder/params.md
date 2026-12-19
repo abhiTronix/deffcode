@@ -836,6 +836,32 @@ These parameters are discussed below:
 
 &ensp;
 
+* **`-stabilize`** _(bool/dict)_: This attribute can be enabled(`True`) to **stabilize shaky video** via FFmpeg's two-pass [`vidstabdetect`](https://ffmpeg.org/ffmpeg-filters.html#vidstabdetect) and [`vidstabtransform`](https://ffmpeg.org/ffmpeg-filters.html#vidstabtransform) filters. [`formulate()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.formulate) runs the first pass over the whole source, then frames are decoded with the second one. Its default value is `False`. It can be used as follows:
+
+    ```python
+    # define suitable parameter
+    ffparams = {"-stabilize": True} # stabilizes video with default options
+    ```
+
+    It also accepts a dictionary of options of both filters:
+
+    ```python
+    # define suitable parameter
+    ffparams = {"-stabilize": {"shakiness": 8, "smoothing": 30}} # stabilizes video with given options
+    ```
+
+    !!! warning "If stabilization isn't possible, a warning is logged and the **original frames** are decoded. This happens with FFmpeg compiled without `--enable-libvidstab`, live or endless sources and sources without a duration _(as they must be read twice)_, multiple inputs, `-filter_complex`, and invalid options."
+
+    !!! warning "`formulate()` **blocks** until the first pass ends, which can take minutes for long videos, and `terminate()` can't stop it. Use `-frames:v` to shorten it."
+
+    !!! info "The `optalgo` option defaults to `gauss` here, as FFmpeg's own default `opt` zooms even steady video in by about 15% with vid.stab 1.3 and newer. Use `{"optalgo": "opt"}` to switch."
+
+    !!! info "User-defined `-vf` filters run **before** stabilization, and `-extra_outputs` are **not** stabilized."
+
+    !!! example "Video stabilization usage recipes :material-pot-steam: can found [here ➶](../../recipes/advanced/stabilize-video/#stabilizing-video)"
+
+&ensp;
+
 * **`-capture_stderr`** _(bool)_: This attribute can be enabled(`True`) to capture the last 50 lines of FFmpeg's stderr output for diagnosing pipeline failures. When enabled, captured lines are available via the [`stderr_tail`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.stderr_tail) property, and if FFmpeg exits with a non-zero code mid-stream, they are logged at error level as the [`generateFrame()`](../../reference/ffdecoder/#deffcode.ffdecoder.FFdecoder.generateFrame) generator ends. Its default value is `False`. It can be used as follows:
 
     !!! info "With `verbose=True`, captured stderr is still echoed to the console, so log output stays unchanged."
