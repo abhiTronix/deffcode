@@ -97,7 +97,7 @@ We'll discuss its Hardware-Accelerated Video Transcoding capabilities using thes
         pip install opencv-python       
         ```
 
-    - [x] **VidGear:** VidGear is required for lossless encoding of video frames into file/stream. You can easily install it directly via [`pip`](https://pypi.org/project/opencv-python/):
+    - [x] **VidGear:** VidGear is required for lossless encoding of video frames into file/stream. You can easily install it directly via [`pip`](https://pypi.org/project/vidgear/):
 
         ```sh
         pip install vidgear[core]       
