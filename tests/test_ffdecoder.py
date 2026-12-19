@@ -587,6 +587,25 @@ def test_returncode_on_stream_exhausted() -> None:
     assert decoder.terminate() == 0, "Test failed - expected exit code 0"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="`-disable_ffmpeg_window` is Windows-only")
+def test_disable_ffmpeg_window() -> None:
+    """
+    `-disable_ffmpeg_window` must not lose frames if FFmpeg is a launcher shim (#113). Uses
+    system `PATH` FFmpeg, a launcher shim with Chocolatey, and `verbose=False`, as the flag is
+    discarded otherwise.
+    """
+    decoder = FFdecoder(
+        "testsrc=size=320x240:rate=30:duration=1",
+        source_demuxer="lavfi",
+        frame_format="bgr24",
+        **{"-disable_ffmpeg_window": True},
+    ).formulate()
+    try:
+        assert sum(1 for _ in decoder.generateFrame()) == 30, "Test failed - frames are lost"
+    finally:
+        decoder.terminate()
+
+
 def test_concurrent_terminate_stalled_source(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     `terminate()` called from two threads (#107), while a third one is blocked reading
