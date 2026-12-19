@@ -20,6 +20,20 @@ limitations under the License.
 
 # Release Notes
 
+## v0.3.3 (In Progress)
+
+???+ success "Updates/Improvements"
+    - [x] **Tests:**
+        * Added coverage for `-disable_ffmpeg_window` with FFmpeg launched through a shim.
+
+??? bug "Bug-fixes"
+    - [x] **FFdecoder:**
+        * Fixed `-disable_ffmpeg_window` yielding no frames, and opening an FFmpeg window, on Windows when FFmpeg is a launcher shim _(e.g. Chocolatey)_. FFmpeg now starts with `CREATE_NO_WINDOW` instead of `DETACHED_PROCESS` _(#113)_.
+
+&nbsp;
+
+&nbsp;
+
 ## v0.3.2 (2026-12-18) :material-new-box:
 
 ???+ success "Updates/Improvements"
