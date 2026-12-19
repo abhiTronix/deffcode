@@ -595,6 +595,12 @@ def check_sp_output(*args: Any, **kwargs: Any) -> bytes:
     if platform.system() == "Windows":
         # see comment https://bugs.python.org/msg370334
         sp._cleanup = lambda: None
+        # without a console (e.g. `pythonw`), each command would open its own console window.
+        # Otherwise share the console, so that Ctrl+C still stops the command
+        import ctypes
+
+        if not ctypes.WinDLL("kernel32").GetConsoleCP():
+            kwargs.setdefault("creationflags", sp.CREATE_NO_WINDOW)
 
     # handle additional params
     retrieve_stderr = kwargs.pop("force_retrieve_stderr", False)

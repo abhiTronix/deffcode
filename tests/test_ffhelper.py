@@ -127,6 +127,31 @@ def test_check_sp_output_stdin_devnull(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == [ffhelper.sp.DEVNULL, None], f"Unexpected stdin values: {seen}"
 
 
+@pytest.mark.skipif(not is_windows, reason="console windows are Windows-only")
+@pytest.mark.parametrize("parent, shared", [("pythonw.exe", False), ("python.exe", True)])
+def test_check_sp_output_console(parent: str, shared: bool) -> None:
+    """
+    Testing check_sp_output opens no console window in apps without a console (#113), and
+    otherwise shares the app's console, so that Ctrl+C still stops the command.
+    """
+    # prints its console window handle, and whether parent is attached to the same console
+    code = (
+        "import ctypes, sys; k = ctypes.windll.kernel32; pids = (ctypes.c_ulong * 64)();"
+        "k.GetConsoleProcessList(pids, 64); print(k.GetConsoleWindow(), int(sys.argv[1]) in pids)"
+    )
+    command = [sys.executable, "-c", code]
+    app = (
+        "import os, sys; from deffcode.ffhelper import check_sp_output;"
+        "print(check_sp_output([*sys.argv[1:], str(os.getpid())], timeout=10).decode())"
+    )
+    output = subprocess.check_output(
+        [os.path.join(os.path.dirname(sys.executable), parent), "-c", app, *command],
+        creationflags=subprocess.CREATE_NO_WINDOW,  # gives `python.exe` a console without window
+        timeout=30,
+    )
+    assert output.split() == [b"0", str(shared).encode()], f"Unexpected console: {output}"
+
+
 def test_check_sp_output_force_retrieve_stderr_bypass() -> None:
     """
     Testing that `force_retrieve_stderr=True` suppresses CalledProcessError on
