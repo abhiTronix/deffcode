@@ -1246,7 +1246,9 @@ class FFdecoder:
                 stdout=sp.PIPE,
                 stderr=stderr_target,
                 creationflags=(  # this prevents ffmpeg creation window from opening when building exe files on Windows
-                    sp.DETACHED_PROCESS if self.__ffmpeg_window_disabler_patch else 0
+                    # not `DETACHED_PROCESS`, as real FFmpeg behind a launcher shim then opens its own
+                    # console window, and its frames never reach us
+                    sp.CREATE_NO_WINDOW if self.__ffmpeg_window_disabler_patch else 0
                 ),
             )
 
