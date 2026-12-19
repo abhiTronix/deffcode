@@ -25,8 +25,11 @@ limitations under the License.
 ???+ success "Updates/Improvements"
     - [x] **Tests:**
         * Added coverage for `-disable_ffmpeg_window` with FFmpeg launched through a shim.
+        * Added coverage for `check_sp_output()` console windows on Windows.
 
 ??? bug "Bug-fixes"
+    - [x] **FFhelper:**
+        * Fixed FFmpeg startup checks opening console windows on Windows in apps without a console _(e.g. `pythonw`, or windowed `.exe` files)_, with any FFmpeg _(#113)_.
     - [x] **FFdecoder:**
         * Fixed `-disable_ffmpeg_window` yielding no frames, and opening an FFmpeg window, on Windows when FFmpeg is a launcher shim _(e.g. Chocolatey)_. FFmpeg now starts with `CREATE_NO_WINDOW` instead of `DETACHED_PROCESS` _(#113)_.
 
