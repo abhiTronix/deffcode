@@ -1775,6 +1775,7 @@ def test_stabilize_fallback(
     [
         ({"-stabilize": {"shakiness": 8, "smoothing": 30, "zoom": 5}}, 247),
         ({"-stabilize": {"tripod": True, "invert": False}}, 247),
+        ({"-stabilize": {"show": 0, "smoothing": 30}}, 247),
         ({"-stabilize": True, "-extract_metadata": True}, 247),
         ({"-stabilize": True, "-frames:v": 20}, 20),
         ({"-stabilize": True, "-vf": "fps=5"}, 49),
@@ -1848,6 +1849,72 @@ def test_stabilize_motion_file(
     decoder.terminate()
     assert not list(folder.iterdir())
     assert not _unstabilized(vidstab_warnings)
+
+
+@pytest.mark.parametrize("error", [PermissionError, KeyboardInterrupt])
+def test_stabilize_failed_launch(
+    error: type[BaseException], tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` removes camera motion file, if decoding fails to launch
+    """
+    ffmpeg = return_static_ffmpeg()
+    source = os.path.join(os.path.dirname(return_testvideo_path()), "vidstab", "three_frames.mp4")
+    decoder = FFdecoder(source, custom_ffmpeg=ffmpeg, **{"-stabilize": True})
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    def fail(*_: Any) -> None:
+        assert list(tmp_path.glob("*/*.trf"))
+        raise error
+
+    monkeypatch.setattr(decoder, "_FFdecoder__launch_FFdecoderline", fail)
+    with pytest.raises(error):
+        decoder.formulate()
+    assert not list(tmp_path.iterdir())
+
+
+def test_stabilize_no_temp_directory(
+    vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` is skipped, if camera motion file can't be stored
+    """
+
+    def fail(**_: Any) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", fail)
+    frames, code = _decode_vidstab("three_frames.mp4", **{"-stabilize": True})
+    assert len(frames) == 3 and code == 0
+    assert len(_unstabilized(vidstab_warnings)) == 1
+
+
+def test_stabilize_tripod_off(vidstab_warnings: list[str]) -> None:
+    """
+    Testing `tripod` is off with zero given as a string too
+    """
+    frames, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": {"tripod": "0"}, "-frames:v": 12})
+    plain, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": True, "-frames:v": 12})
+    assert np.array_equal(frames, plain) and not _unstabilized(vidstab_warnings)
+
+
+def test_stabilize_progress(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Testing only decoding itself gets `-progress`, and not the passes before it
+    """
+    commands: list[list[str]] = []
+    run = subprocess.run
+
+    def spy(cmd: list[str], **kwargs: Any) -> Any:
+        commands.append(cmd)
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    progress = tmp_path / "progress.txt"
+    _decode_vidstab("three_frames.mp4", **{"-stabilize": True, "-progress": str(progress)})
+    passes = [x for x in commands if any("vidstab" in y for y in x)]
+    assert len(passes) == 2 and not any("-progress" in x for x in passes)
+    assert "progress=end" in progress.read_text()
 
 
 @pytest.mark.parametrize("value", ["yes", 1, None])

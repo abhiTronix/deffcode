@@ -71,7 +71,15 @@ def _yuv_samples_per_pixel(pixfmt: str) -> float:
 
 
 # `vidstabdetect` options, others belong to `vidstabtransform` (`tripod` to both)
-_VIDSTAB_DETECT = {"shakiness", "accuracy", "stepsize", "mincontrast", "tripod"}
+_VIDSTAB_DETECT = {
+    "shakiness",
+    "accuracy",
+    "stepsize",
+    "mincontrast",
+    "show",
+    "fileformat",
+    "tripod",
+}
 
 
 def _filter_args(options: dict[str, Any]) -> str:
@@ -912,18 +920,25 @@ class FFdecoder:
                                 "`-extract_metadata` also disables framerate conversion in `-extra_outputs` on FFmpeg older than 5.1. Use `-vf fps=<rate>` instead of `-r` in them."
                             )
 
-            # chain the `vidstabtransform` filter last, so that its detection pass gets the
-            # very same filters and framerate options as decoding
-            if self.__stabilize is not False:
-                self.__chain_stabilizer(input_params, output_params)
+            try:
+                # chain the `vidstabtransform` filter last, so that its detection pass gets the
+                # very same filters and framerate options as decoding
+                if self.__stabilize is not False:
+                    self.__chain_stabilizer(input_params, output_params)
 
-            # log Mode of Operation
-            self.__verbose_logs and logger.critical(
-                "Activating {} Mode of Operation.".format(self.__supported_opmodes[self.__opmode])
-            )
+                # log Mode of Operation
+                self.__verbose_logs and logger.critical(
+                    "Activating {} Mode of Operation.".format(
+                        self.__supported_opmodes[self.__opmode]
+                    )
+                )
 
-            # compose the Pipeline using formulated FFmpeg parameters
-            self.__launch_FFdecoderline(input_params, output_params)
+                # compose the Pipeline using formulated FFmpeg parameters
+                self.__launch_FFdecoderline(input_params, output_params)
+            except BaseException:
+                # `terminate()` removes camera motion file only if there is a process
+                self.__stabilize_dir and self.__stabilize_dir.cleanup()
+                raise
 
             # inform the initialization is completed
             self.__initializing = False
@@ -1240,17 +1255,28 @@ class FFdecoder:
         # `vid.stab` 1.3+ defaults to `opt`, zooming 15% in even on steady videos, older to `gauss`
         transform = {"optalgo": "gauss"}
         transform |= {k: v for k, v in options.items() if k not in _VIDSTAB_DETECT}
-        if detect.get("tripod"):
+        if detect.get("tripod", 0) not in (0, "0"):
             transform["tripod"] = 1  # a flag here, but reference frame number in `vidstabdetect`
-        self.__stabilize_dir = tempfile.TemporaryDirectory(
-            prefix="deffcode_", ignore_cleanup_errors=True
-        )
+        try:
+            self.__stabilize_dir = tempfile.TemporaryDirectory(
+                prefix="deffcode_", ignore_cleanup_errors=True
+            )
+        except OSError as e:
+            logger.warning(
+                "Frames will not be stabilized, as temporary directory can't be created: {}".format(
+                    e
+                )
+            )
+            return
         trf = os.path.join(self.__stabilize_dir.name, "transforms.trf")
         # `vid.stab` can crash FFmpeg on packed RGB frames (e.g. PNG sequence), so feed planar ones
         chain = [output_params["-vf"]] if output_params.get("-vf") else []
         chain.append("format=yuv420p|yuv422p|yuv444p|yuva420p|gray")
-        # decoding options, so that both passes filter the same frames
-        params = {k: v for k, v in output_params.items() if k not in ("-pix_fmt", "-s")}
+        # decoding options, so that both passes filter the same frames, but only decoding itself
+        # must report its progress
+        params = {
+            k: v for k, v in output_params.items() if k not in ("-pix_fmt", "-s", "-progress")
+        }
         self.__verbose_logs and logger.info("Detecting camera motion for stabilization...")
         # detect motion, then try transforming one frame to validate its options too
         for name, args, limit in (
