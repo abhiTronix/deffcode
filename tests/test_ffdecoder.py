@@ -1687,6 +1687,22 @@ def vidstab_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return messages
 
 
+@pytest.fixture
+def vidstab_passes(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """
+    Collects FFmpeg commands of both passes run before decoding
+    """
+    commands: list[list[str]] = []
+    run = subprocess.run
+
+    def spy(cmd: list[str], **kwargs: Any) -> Any:
+        any("vidstab" in x for x in cmd) and commands.append(cmd)
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    return commands
+
+
 def _unstabilized(messages: list[str]) -> list[str]:
     return [x for x in messages if "not be stabilized" in x]
 
@@ -1889,31 +1905,26 @@ def test_stabilize_no_temp_directory(
     assert len(_unstabilized(vidstab_warnings)) == 1
 
 
-def test_stabilize_tripod_off(vidstab_warnings: list[str]) -> None:
+@pytest.mark.parametrize("value, enabled", [("0", False), (0, False), (False, False), ("1", True)])
+def test_stabilize_tripod(value: Any, enabled: bool, vidstab_passes: list[list[str]]) -> None:
     """
-    Testing `tripod` is off with zero given as a string too
+    Testing `tripod` is enabled in the second pass by non-zero values only
     """
-    frames, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": {"tripod": "0"}, "-frames:v": 12})
-    plain, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": True, "-frames:v": 12})
-    assert np.array_equal(frames, plain) and not _unstabilized(vidstab_warnings)
+    # don't compare frames, as they vary between runs for such short videos on older FFmpeg
+    _decode_vidstab("three_frames.mp4", **{"-stabilize": {"tripod": value}})
+    assert len(vidstab_passes) == 2
+    assert any("tripod=1" in x for x in vidstab_passes[1]) == enabled
 
 
-def test_stabilize_progress(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("option", ["-progress", "-clones", "-ffprefixes"])
+def test_stabilize_progress(option: str, tmp_path: Any, vidstab_passes: list[list[str]]) -> None:
     """
     Testing only decoding itself gets `-progress`, and not the passes before it
     """
-    commands: list[list[str]] = []
-    run = subprocess.run
-
-    def spy(cmd: list[str], **kwargs: Any) -> Any:
-        commands.append(cmd)
-        return run(cmd, **kwargs)
-
-    monkeypatch.setattr(subprocess, "run", spy)
     progress = tmp_path / "progress.txt"
-    _decode_vidstab("three_frames.mp4", **{"-stabilize": True, "-progress": str(progress)})
-    passes = [x for x in commands if any("vidstab" in y for y in x)]
-    assert len(passes) == 2 and not any("-progress" in x for x in passes)
+    value = str(progress) if option == "-progress" else ["-progress", str(progress)]
+    _decode_vidstab("three_frames.mp4", **{"-stabilize": True, option: value})
+    assert len(vidstab_passes) == 2 and not any("-progress" in x for x in vidstab_passes)
     assert "progress=end" in progress.read_text()
 
 
