@@ -22,10 +22,20 @@ limitations under the License.
 
 ## v0.3.3 (In Progress)
 
+???+ new "New Features"
+    - [x] **FFdecoder:**
+        * Added `-stabilize` exclusive parameter for two-pass video stabilization via FFmpeg's vid.stab filters _(optional, original frames are decoded with a warning if unsupported)_ _(#116)_.
+
 ???+ success "Updates/Improvements"
     - [x] **Tests:**
+        * Added coverage for `-stabilize` with steady, black, noisy, tiny, damaged and other edge case sources, and for its fallbacks.
         * Added coverage for `-disable_ffmpeg_window` with FFmpeg launched through a shim.
         * Added coverage for `check_sp_output()` console windows on Windows.
+    - [x] **CI:**
+        * `prepare_dataset.sh` now downloads stabilization test clips too.
+    - [x] **Docs:**
+        * Added Stabilizing Video recipes, with instructions to compile FFmpeg with vid.stab.
+        * Documented `-stabilize` exclusive parameter.
 
 ??? bug "Bug-fixes"
     - [x] **FFhelper:**

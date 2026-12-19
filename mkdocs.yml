@@ -218,6 +218,7 @@ nav:
           - Hardware-Accelerated Video Transcoding: recipes/advanced/transcode-hw-acceleration.md
           - Multi-Input Source Configurations: recipes/advanced/multi_input.md
           - Multi-Outputs Configurations: recipes/advanced/multi_output.md
+          - Stabilizing Video: recipes/advanced/stabilize-video.md
           - Updating Video Metadata: recipes/advanced/update-metadata.md
           - Per-Frame Metadata Extraction: recipes/advanced/extract-frame-metadata.md
   - API References:
