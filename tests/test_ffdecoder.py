@@ -1397,7 +1397,7 @@ def test_extra_outputs(ffparams: dict[str, Any], side_files: list[str], width: i
         )
         for side in side_files:
             # count via FFmpeg, since OpenCV on macOS (AVFoundation) can't read `.mkv`; use
-            # default FFmpeg, as the pinned 2022 static build dies silently probing `.ts` on CI
+            # default FFmpeg, as the pinned static build dies silently probing `.ts` on CI
             side_decoder = FFdecoder(side).formulate()
             side_count = sum(f is not None for f in side_decoder.generateFrame())
             side_decoder.terminate()
@@ -1723,7 +1723,7 @@ def test_stabilize_sources(
     """
     Testing `-stabilize` yields as many frames, of same shape, as decoding any source without it
     """
-    # pinned 2022 static build crashes on `.ts` if it loads charset modules of newer glibc (2.39)
+    # pinned static build crashes on `.ts` if it loads charset modules of newer glibc (2.39)
     monkeypatch.setenv("GCONV_PATH", os.devnull)
     plain, code = _decode_vidstab(name)
     frames, stabilized_code = _decode_vidstab(name, **{"-stabilize": True})
