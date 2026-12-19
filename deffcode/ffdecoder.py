@@ -22,11 +22,13 @@ limitations under the License.
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import queue
 import re
 import subprocess as sp
 import sys
+import tempfile
 import threading
 from collections import OrderedDict, deque
 from collections.abc import Generator
@@ -66,6 +68,36 @@ def _yuv_samples_per_pixel(pixfmt: str) -> float:
     key = re.search(r"^(?:yuv.*?(4\d\d)|(nv\d\d)|(p[024])\d)", pixfmt)
     chroma = _YUV_CHROMA.get("".join(filter(None, key.groups()))) if key else None
     return 0 if chroma is None else 1 + 2 * chroma + pixfmt.startswith("yuva")
+
+
+# `vidstabdetect` options, others belong to `vidstabtransform` (`tripod` to both)
+_VIDSTAB_DETECT = {
+    "shakiness",
+    "accuracy",
+    "stepsize",
+    "mincontrast",
+    "show",
+    "fileformat",
+    "tripod",
+}
+
+
+def _filter_args(options: dict[str, Any]) -> str:
+    """
+    Returns FFmpeg filter options string, escaped for both option and filtergraph levels.
+    """
+    return ":".join(
+        "{}={}".format(
+            key,
+            re.sub(
+                r"([\\'\[\],;])",
+                r"\\\1",
+                # FFmpeg reads only numbers for flags, not `True`/`False`
+                re.sub(r"([\\':])", r"\\\1", str(int(val) if isinstance(val, bool) else val)),
+            ),
+        )
+        for key, val in options.items()
+    )
 
 
 # define FFdecoder logger
@@ -389,6 +421,14 @@ class FFdecoder:
             self.__verbose_logs and logger.critical(
                 "Enabling asynchronous `showinfo` per-frame metadata extraction."
             )
+
+        # handle two-pass video stabilization via `vid.stab` filters, either `True` or dict of options
+        self.__stabilize = self.__extra_params.pop("-stabilize", False)
+        if not isinstance(self.__stabilize, (bool, dict)):
+            logger.warning("Discarding invalid `-stabilize` value! It must be a boolean or dict.")
+            self.__stabilize = False
+        # holds camera motion file, removed by `terminate()`
+        self.__stabilize_dir: tempfile.TemporaryDirectory[str] | None = None
 
         # handle capturing FFmpeg stderr tail for diagnosing pipeline failures
         self.__capture_stderr = self.__extra_params.pop("-capture_stderr", False)
@@ -880,13 +920,25 @@ class FFdecoder:
                                 "`-extract_metadata` also disables framerate conversion in `-extra_outputs` on FFmpeg older than 5.1. Use `-vf fps=<rate>` instead of `-r` in them."
                             )
 
-            # log Mode of Operation
-            self.__verbose_logs and logger.critical(
-                "Activating {} Mode of Operation.".format(self.__supported_opmodes[self.__opmode])
-            )
+            try:
+                # chain the `vidstabtransform` filter last, so that its detection pass gets the
+                # very same filters and framerate options as decoding
+                if self.__stabilize is not False:
+                    self.__chain_stabilizer(input_params, output_params)
 
-            # compose the Pipeline using formulated FFmpeg parameters
-            self.__launch_FFdecoderline(input_params, output_params)
+                # log Mode of Operation
+                self.__verbose_logs and logger.critical(
+                    "Activating {} Mode of Operation.".format(
+                        self.__supported_opmodes[self.__opmode]
+                    )
+                )
+
+                # compose the Pipeline using formulated FFmpeg parameters
+                self.__launch_FFdecoderline(input_params, output_params)
+            except BaseException:
+                # `terminate()` removes camera motion file only if there is a process
+                self.__stabilize_dir and self.__stabilize_dir.cleanup()
+                raise
 
             # inform the initialization is completed
             self.__initializing = False
@@ -1172,6 +1224,91 @@ class FFdecoder:
             # otherwise raise error
             raise ValueError("Invalid datatype metadata assigned. Aborting!")
 
+    def __chain_stabilizer(
+        self, input_params: dict[str, Any], output_params: dict[str, Any]
+    ) -> None:
+        """
+        Internal: runs `vidstabdetect` pass over the whole source, then chains `vidstabtransform`
+        onto `-vf`. On any blocker it logs a warning, and leaves frames unstabilized.
+
+        Parameters:
+            input_params (dict): Input FFmpeg parameters
+            output_params (dict): Output FFmpeg parameters
+        """
+        meta = self.__sourcer_metadata
+        reason = None
+        if self.__is_multi or "-filter_complex" in output_params:
+            reason = "multiple inputs and `-filter_complex` are not supported"
+        elif {"-loop", "-stream_loop"}.intersection(self.__ffmpeg_prefixes) or not (
+            self.__opmode == "imgseq" or meta["source_duration_sec"]
+        ):
+            reason = "source is live, endless or of unknown duration, but it must be read twice"
+        elif b"vidstabtransform" not in check_sp_output(
+            [self.__ffmpeg, "-hide_banner", "-filters"]
+        ):
+            reason = "FFmpeg in use is compiled without `--enable-libvidstab`"
+        if reason is not None:
+            logger.warning("Frames will not be stabilized, as {}!".format(reason))
+            return
+        options = self.__stabilize if isinstance(self.__stabilize, dict) else {}
+        detect = {k: v for k, v in options.items() if k in _VIDSTAB_DETECT}
+        # `vid.stab` 1.3+ defaults to `opt`, zooming 15% in even on steady videos, older to `gauss`
+        transform = {"optalgo": "gauss"}
+        transform |= {k: v for k, v in options.items() if k not in _VIDSTAB_DETECT}
+        if detect.get("tripod", 0) not in (0, "0"):
+            transform["tripod"] = 1  # a flag here, but reference frame number in `vidstabdetect`
+        try:
+            self.__stabilize_dir = tempfile.TemporaryDirectory(
+                prefix="deffcode_", ignore_cleanup_errors=True
+            )
+        except OSError as e:
+            logger.warning(
+                "Frames will not be stabilized, as temporary directory can't be created: {}".format(
+                    e
+                )
+            )
+            return
+        trf = os.path.join(self.__stabilize_dir.name, "transforms.trf")
+        # `vid.stab` can crash FFmpeg on packed RGB frames (e.g. PNG sequence), so feed planar ones
+        chain = [output_params["-vf"]] if output_params.get("-vf") else []
+        chain.append("format=yuv420p|yuv422p|yuv444p|yuva420p|gray")
+        # decoding options, so that both passes filter the same frames, but only decoding itself
+        # must report its progress
+        params = {
+            k: v for k, v in output_params.items() if k not in ("-pix_fmt", "-s", "-progress")
+        }
+        self.__verbose_logs and logger.info("Detecting camera motion for stabilization...")
+        # detect motion, then try transforming one frame to validate its options too
+        for name, args, limit in (
+            ("vidstabdetect", {"result": trf, **detect}, {}),
+            ("vidstabtransform", {"input": trf, **transform}, {"-frames:v": 1}),
+        ):
+            graph = ",".join([*chain, "{}={}".format(name, _filter_args(args))])
+            result = sp.run(
+                [self.__ffmpeg, "-hide_banner", "-nostats", "-loglevel", "error"]
+                + self.__ffmpeg_prefixes
+                + dict2Args(input_params)
+                + (["-f", meta["source_demuxer"]] if "source_demuxer" in meta else [])
+                + ["-i", meta["source"]]
+                + dict2Args({**params, "-vf": graph, **limit})
+                # same muxer as decoding, as FFmpeg duplicates/drops frames depending on it
+                + ["-f", "rawvideo", "-"],
+                stdin=sp.DEVNULL,
+                stdout=sp.DEVNULL,
+                stderr=sp.PIPE,
+                creationflags=sp.CREATE_NO_WINDOW if self.__ffmpeg_window_disabler_patch else 0,
+            )
+            if result.returncode:
+                logger.warning(
+                    "Frames will not be stabilized, as `{}` failed: {}".format(
+                        name, result.stderr.decode("utf-8", "ignore").strip()
+                    )
+                )
+                return
+        output_params["-vf"] = graph
+        # without `-pix_fmt` ("null"), planar format above would replace the one being read
+        output_params.setdefault("-pix_fmt", self.__raw_frame_pixfmt)
+
     def __launch_FFdecoderline(
         self, input_params: dict[str, Any], output_params: dict[str, Any]
     ) -> None:
@@ -1340,5 +1477,6 @@ class FFdecoder:
             process.stderr and process.stderr.close()
             self.__returncode = process.returncode
             self.__process = None
+            self.__stabilize_dir and self.__stabilize_dir.cleanup()
             self.__verbose_logs and logger.info("Pipeline terminated successfully.")
             return self.__returncode

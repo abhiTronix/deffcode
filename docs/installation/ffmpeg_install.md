@@ -33,6 +33,7 @@ You can following machine-specific instructions for its configuration/installati
 
 !!! fail "DeFFcode APIs will throw **RuntimeError**, if they failed to detect valid FFmpeg executables on your system."
 !!! tip "Enable verbose ([`verbose=True`](../reference/ffdecoder/params/#verbose)) for debugging FFmpeg validation process."
+!!! tip "Video stabilization needs FFmpeg compiled with optional vid.stab library. See [how to check for it, or compile it yourself ➶](../recipes/advanced/stabilize-video/#checking-ffmpeg-for-vidstab-support)"
 
 &thinsp;
 

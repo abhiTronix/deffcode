@@ -87,6 +87,13 @@ The following challenging recipes will take your skills to the next level and wi
     - [Same filtering for all outputs](../advanced/multi_output/#same-filtering-for-all-outputs)
     - [Different filtering for each output](../advanced/multi_output/#different-filtering-for-each-output)
     - [Encode once, duplicate to file and stream](../advanced/multi_output/#encode-once-duplicate-to-file-and-stream)
+- [x] **[:material-video-stabilization: Stabilizing Video](../advanced/stabilize-video/#stabilizing-video)**
+    - [Stabilizing a video file](../advanced/stabilize-video/#stabilizing-a-video-file)
+    - [Tuning the stabilization](../advanced/stabilize-video/#tuning-the-stabilization)
+    - [Simulating a tripod](../advanced/stabilize-video/#simulating-a-tripod)
+    - [Saving the stabilized video](../advanced/stabilize-video/#saving-the-stabilized-video)
+    - [Reusing the motion file](../advanced/stabilize-video/#reusing-the-motion-file)
+    - [Compiling FFmpeg with vid.stab](../advanced/stabilize-video/#compiling-ffmpeg-with-vidstab)
 
 <div class="spacer"></div>
 

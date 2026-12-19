@@ -69,6 +69,7 @@ Here are some key features that stand out:
 - Easy to code **Real-time [Simple][transcoding-live-simple-filtergraphs] & [Complex][transcoding-live-complex-filtergraphs] Filtergraphs**. _(Yes, You read it correctly "Real-time"!)_
 - Native **[Multi-Input Source Configurations][multi-input-source-configurations]** support for decoding complex topologies.
 - Native **[Multi-Outputs Configurations][multi-outputs-configurations]** support for recording/streaming while decoding, in a single FFmpeg pipeline.
+- Built-in two-pass **[Video Stabilization][stabilizing-video]** for shaky videos, via FFmpeg's vid.stab filters.
 - Lightning fast dedicated **GPU-Accelerated Video [Decoding][hardware-accelerated-video-decoding] & [Transcoding][hardware-accelerated-video-transcoding]**.
 - Enables precise FFmpeg [**Key-frame Seeking**][extracting-key-frames-as-png-image] with pinpoint accuracy.
 - Effortless [**Metadata Extraction**][extracting-video-metadata] from all streams available in the source.
@@ -216,6 +217,13 @@ Once you have DeFFcode installed, checkout our Well-Documented **[Recipes 🍱][
   - [Same filtering for all outputs][same-filtering-for-all-outputs]
   - [Different filtering for each output][different-filtering-for-each-output]
   - [Encode once, duplicate to file and stream][encode-once-duplicate-to-file-and-stream]
+- [Stabilizing Video][stabilizing-video]
+  - [Stabilizing a video file][stabilizing-a-video-file]
+  - [Tuning the stabilization][tuning-the-stabilization]
+  - [Simulating a tripod][simulating-a-tripod]
+  - [Saving the stabilized video][saving-the-stabilized-video]
+  - [Reusing the motion file][reusing-the-motion-file]
+  - [Compiling FFmpeg with vid.stab][compiling-ffmpeg-with-vidstab]
 
 </details>
 
@@ -524,6 +532,13 @@ Advanced Recipes
 [decoding-one-embedded-stream-while-recording-another]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/multi_output/#decoding-one-embedded-stream-while-recording-another
 [same-filtering-for-all-outputs]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/multi_output/#same-filtering-for-all-outputs
 [different-filtering-for-each-output]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/multi_output/#different-filtering-for-each-output
+[stabilizing-video]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#stabilizing-video
+[stabilizing-a-video-file]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#stabilizing-a-video-file
+[tuning-the-stabilization]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#tuning-the-stabilization
+[simulating-a-tripod]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#simulating-a-tripod
+[saving-the-stabilized-video]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#saving-the-stabilized-video
+[reusing-the-motion-file]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#reusing-the-motion-file
+[compiling-ffmpeg-with-vidstab]: https://abhitronix.github.io/deffcode/latest/recipes/advanced/stabilize-video/#compiling-ffmpeg-with-vidstab
 
 <!--
 CI Apps URLs

@@ -1397,7 +1397,7 @@ def test_extra_outputs(ffparams: dict[str, Any], side_files: list[str], width: i
         )
         for side in side_files:
             # count via FFmpeg, since OpenCV on macOS (AVFoundation) can't read `.mkv`; use
-            # default FFmpeg, as the pinned 2022 static build dies silently probing `.ts` on CI
+            # default FFmpeg, as the pinned static build dies silently probing `.ts` on CI
             side_decoder = FFdecoder(side).formulate()
             side_count = sum(f is not None for f in side_decoder.generateFrame())
             side_decoder.terminate()
@@ -1665,3 +1665,262 @@ def test_verbose_log_hides_url_credentials() -> None:
     assert "Executing FFmpeg command" in output, "FFmpeg command not logged"
     assert "s3cret" not in output, "URL credentials leaked into logs"
     assert "http://127.0.0.1:{}/".format(server.server_address[1]) in output
+
+
+def _decode_vidstab(name: str, **ffparams: Any) -> tuple[list[np.ndarray], int | None]:
+    """
+    Decodes given stabilization test clip, and returns its frames with FFmpeg exit code
+    """
+    source = os.path.join(os.path.dirname(return_testvideo_path()), "vidstab", name)
+    decoder = FFdecoder(source, custom_ffmpeg=return_static_ffmpeg(), **ffparams).formulate()
+    frames = [x[0] if isinstance(x, tuple) else x for x in decoder.generateFrame()]
+    return frames, decoder.terminate()
+
+
+@pytest.fixture
+def vidstab_warnings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """
+    Collects FFdecoder warnings
+    """
+    messages: list[str] = []
+    monkeypatch.setattr(ffdecoder_module.logger, "warning", messages.append)
+    return messages
+
+
+def _unstabilized(messages: list[str]) -> list[str]:
+    return [x for x in messages if "not be stabilized" in x]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "shaky.mp4",
+        "normal.mp4",
+        "black.mp4",
+        "noise.mp4",
+        "cuts_black.mp4",
+        "one_frame.mp4",
+        "three_frames.mp4",
+        "tiny_16x16.mp4",
+        "tiny_64x64.mp4",
+        "odd_420.mkv",
+        "odd_444.mp4",
+        "size_change.ts",
+        "vfr.mp4",
+        "rotated.mp4",
+        "interlaced.mp4",
+        "anamorphic.mp4",
+        "ten_bit422.mkv",
+        "gray.mkv",
+        "anim.gif",
+        "corrupt.ts",
+        "truncated.ts",
+    ],
+)
+def test_stabilize_sources(
+    name: str, vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` yields as many frames, of same shape, as decoding any source without it
+    """
+    # pinned static build crashes on `.ts` if it loads charset modules of newer glibc (2.39)
+    monkeypatch.setenv("GCONV_PATH", os.devnull)
+    plain, code = _decode_vidstab(name)
+    frames, stabilized_code = _decode_vidstab(name, **{"-stabilize": True})
+    assert plain and [x.shape for x in frames] == [x.shape for x in plain]
+    assert code == stabilized_code == 0
+    assert not _unstabilized(vidstab_warnings)
+    if name == "shaky.mp4":
+        assert not np.array_equal(frames, plain)
+
+
+@pytest.mark.parametrize(
+    "name, ffparams",
+    [
+        ("raw.h264", {"-stabilize": True}),  # no duration
+        ("three_frames.mp4", {"-stabilize": True, "-ffprefixes": ["-stream_loop", "1"]}),
+        ("three_frames.mp4", {"-stabilize": True, "-filter_complex": "[0:v]null"}),
+        ("three_frames.mp4", {"-stabilize": {"shakiness": 99}}),  # fails detection pass
+        ("three_frames.mp4", {"-stabilize": {"foo": 1}}),  # fails transform pass
+        ("three_frames.mp4", {"-stabilize": True, "-no_vidstab": True}),
+    ],
+)
+def test_stabilize_fallback(
+    name: str,
+    ffparams: dict[str, Any],
+    vidstab_warnings: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Testing `-stabilize` blockers: exactly the unstabilized frames, with a single warning
+    """
+    ffparams = dict(ffparams)
+    if ffparams.pop("-no_vidstab", False):
+        # FFmpeg without `--enable-libvidstab`
+        real = ffdecoder_module.check_sp_output
+        monkeypatch.setattr(
+            ffdecoder_module,
+            "check_sp_output",
+            lambda *args, **kwargs: real(*args, **kwargs).replace(b"vidstab", b"missing"),
+        )
+    plain, _ = _decode_vidstab(name, **{k: v for k, v in ffparams.items() if k != "-stabilize"})
+    assert not _unstabilized(vidstab_warnings)
+    frames, code = _decode_vidstab(name, **ffparams)
+    assert code == 0 and plain and np.array_equal(frames, plain)
+    assert len(_unstabilized(vidstab_warnings)) == 1
+
+
+@pytest.mark.parametrize(
+    "ffparams, count",
+    [
+        ({"-stabilize": {"shakiness": 8, "smoothing": 30, "zoom": 5}}, 247),
+        ({"-stabilize": {"tripod": True, "invert": False}}, 247),
+        ({"-stabilize": {"show": 0, "smoothing": 30}}, 247),
+        ({"-stabilize": True, "-extract_metadata": True}, 247),
+        ({"-stabilize": True, "-frames:v": 20}, 20),
+        ({"-stabilize": True, "-vf": "fps=5"}, 49),
+    ],
+)
+def test_stabilize_params(
+    ffparams: dict[str, Any], count: int, vidstab_warnings: list[str]
+) -> None:
+    """
+    Testing `-stabilize` with options of both passes, and along other parameters
+    """
+    frames, code = _decode_vidstab("shaky.mp4", **ffparams)
+    assert code == 0 and abs(len(frames) - count) <= 1
+    assert not _unstabilized(vidstab_warnings)
+
+
+def test_stabilize_multi_input(vidstab_warnings: list[str]) -> None:
+    """
+    Testing `-stabilize` is skipped with multiple inputs
+    """
+    source = return_testvideo_path(fmt="vo")
+    ffparams = {"-stabilize": True, "-map": "1:v", "-frames:v": 3}
+    with FFdecoder(
+        [source, source], custom_ffmpeg=return_static_ffmpeg(), **ffparams
+    ).formulate() as decoder:
+        assert len(list(decoder.generateFrame())) == 3
+    assert len(_unstabilized(vidstab_warnings)) == 1
+
+
+def test_stabilize_detects_all_frames(vidstab_warnings: list[str]) -> None:
+    """
+    Testing `-stabilize` detects motion of every decoded frame, when FFmpeg drops frames (`-r`)
+    before `-frames:v` counts them
+    """
+    # `optzoom` depends on the whole video, so disable it
+    ffparams = {"-stabilize": {"optzoom": 0}, "-r": 5}
+    whole, _ = _decode_vidstab("shaky.mp4", **ffparams)
+    limited, _ = _decode_vidstab("shaky.mp4", **{**ffparams, "-frames:v": 20})
+    # last ones are smoothed differently, as no frames follow them
+    assert len(limited) == 20 and np.array_equal(limited[:15], whole[:15])
+    assert not _unstabilized(vidstab_warnings)
+
+
+@pytest.mark.parametrize("name", ["ten_bit422.mkv", "anim.gif"])
+def test_stabilize_null_frame_format(name: str) -> None:
+    """
+    Testing `-stabilize` keeps source pixel-format, when `-pix_fmt` is discarded from pipeline
+    """
+    plain, _ = _decode_vidstab(name, frame_format="null")
+    frames, _ = _decode_vidstab(name, frame_format="null", **{"-stabilize": True})
+    assert [(x.shape, x.dtype) for x in frames] == [(x.shape, x.dtype) for x in plain]
+    # misread frames are off by far more
+    assert abs(np.mean(frames) - np.mean(plain)) < 0.1 * np.mean(plain)
+
+
+def test_stabilize_motion_file(
+    tmp_path: Any, vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` with special characters in path of camera motion file, and its removal
+    """
+    # also under temporary directory, so get it before changing that
+    ffmpeg = return_static_ffmpeg()
+    source = os.path.join(os.path.dirname(return_testvideo_path()), "vidstab", "three_frames.mp4")
+    folder = tmp_path / "it's [a], b;c"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    decoder = FFdecoder(source, custom_ffmpeg=ffmpeg, **{"-stabilize": True}).formulate()
+    assert list(folder.glob("*/*.trf"))
+    assert len(list(decoder.generateFrame())) == 3
+    decoder.terminate()
+    assert not list(folder.iterdir())
+    assert not _unstabilized(vidstab_warnings)
+
+
+@pytest.mark.parametrize("error", [PermissionError, KeyboardInterrupt])
+def test_stabilize_failed_launch(
+    error: type[BaseException], tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` removes camera motion file, if decoding fails to launch
+    """
+    ffmpeg = return_static_ffmpeg()
+    source = os.path.join(os.path.dirname(return_testvideo_path()), "vidstab", "three_frames.mp4")
+    decoder = FFdecoder(source, custom_ffmpeg=ffmpeg, **{"-stabilize": True})
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    def fail(*_: Any) -> None:
+        assert list(tmp_path.glob("*/*.trf"))
+        raise error
+
+    monkeypatch.setattr(decoder, "_FFdecoder__launch_FFdecoderline", fail)
+    with pytest.raises(error):
+        decoder.formulate()
+    assert not list(tmp_path.iterdir())
+
+
+def test_stabilize_no_temp_directory(
+    vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Testing `-stabilize` is skipped, if camera motion file can't be stored
+    """
+
+    def fail(**_: Any) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", fail)
+    frames, code = _decode_vidstab("three_frames.mp4", **{"-stabilize": True})
+    assert len(frames) == 3 and code == 0
+    assert len(_unstabilized(vidstab_warnings)) == 1
+
+
+def test_stabilize_tripod_off(vidstab_warnings: list[str]) -> None:
+    """
+    Testing `tripod` is off with zero given as a string too
+    """
+    frames, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": {"tripod": "0"}, "-frames:v": 12})
+    plain, _ = _decode_vidstab("shaky.mp4", **{"-stabilize": True, "-frames:v": 12})
+    assert np.array_equal(frames, plain) and not _unstabilized(vidstab_warnings)
+
+
+def test_stabilize_progress(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Testing only decoding itself gets `-progress`, and not the passes before it
+    """
+    commands: list[list[str]] = []
+    run = subprocess.run
+
+    def spy(cmd: list[str], **kwargs: Any) -> Any:
+        commands.append(cmd)
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    progress = tmp_path / "progress.txt"
+    _decode_vidstab("three_frames.mp4", **{"-stabilize": True, "-progress": str(progress)})
+    passes = [x for x in commands if any("vidstab" in y for y in x)]
+    assert len(passes) == 2 and not any("-progress" in x for x in passes)
+    assert "progress=end" in progress.read_text()
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_stabilize_invalid(value: Any, vidstab_warnings: list[str]) -> None:
+    """
+    Testing invalid `-stabilize` values are discarded with a warning
+    """
+    frames, _ = _decode_vidstab("three_frames.mp4", **{"-stabilize": value})
+    assert len(frames) == 3 and any("`-stabilize`" in x for x in vidstab_warnings)
