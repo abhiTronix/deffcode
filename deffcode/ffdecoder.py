@@ -1255,7 +1255,7 @@ class FFdecoder:
         # `vid.stab` 1.3+ defaults to `opt`, zooming 15% in even on steady videos, older to `gauss`
         transform = {"optalgo": "gauss"}
         transform |= {k: v for k, v in options.items() if k not in _VIDSTAB_DETECT}
-        if detect.get("tripod", 0) not in (0, "0"):
+        if str(detect.get("tripod") or 0).strip("0."):  # any zero, e.g. `"0.0"`, disables it
             transform["tripod"] = 1  # a flag here, but reference frame number in `vidstabdetect`
         try:
             self.__stabilize_dir = tempfile.TemporaryDirectory(
@@ -1295,18 +1295,21 @@ class FFdecoder:
             while "-progress" in cmd:
                 index = cmd.index("-progress")
                 del cmd[index : index + 2]
-            result = sp.run(
-                cmd,
-                stdin=sp.DEVNULL,
-                stdout=sp.DEVNULL,
-                stderr=sp.PIPE,
-                creationflags=sp.CREATE_NO_WINDOW if self.__ffmpeg_window_disabler_patch else 0,
-            )
-            if result.returncode:
+            try:
+                result = sp.run(
+                    cmd,
+                    stdin=sp.DEVNULL,
+                    stdout=sp.DEVNULL,
+                    stderr=sp.PIPE,
+                    creationflags=sp.CREATE_NO_WINDOW if self.__ffmpeg_window_disabler_patch else 0,
+                )
+                failed, error = result.returncode, result.stderr.decode("utf-8", "ignore").strip()
+            except (OSError, ValueError) as e:
+                # can't even launch, e.g. options with null character
+                failed, error = True, e
+            if failed:
                 logger.warning(
-                    "Frames will not be stabilized, as `{}` failed: {}".format(
-                        name, result.stderr.decode("utf-8", "ignore").strip()
-                    )
+                    "Frames will not be stabilized, as `{}` failed: {}".format(name, error)
                 )
                 return
         output_params["-vf"] = graph
