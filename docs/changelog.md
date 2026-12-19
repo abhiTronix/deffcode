@@ -20,11 +20,12 @@ limitations under the License.
 
 # Release Notes
 
-## v0.3.3 (In Progress)
+## v0.3.3 (2026-12-19) :material-new-box:
 
 ???+ new "New Features"
     - [x] **FFdecoder:**
         * Added `-stabilize` exclusive parameter for two-pass video stabilization via FFmpeg's vid.stab filters _(optional, original frames are decoded with a warning if unsupported)_ _(#116)_.
+            * 💬 Use `True` for default options, or a dictionary of options of either filter _(e.g. `{"shakiness": 8, "smoothing": 30}`)_.
 
 ???+ success "Updates/Improvements"
     - [x] **Tests:**
@@ -36,20 +37,28 @@ limitations under the License.
     - [x] **Docs:**
         * Added Stabilizing Video recipes, with instructions to compile FFmpeg with vid.stab.
         * Documented `-stabilize` exclusive parameter.
+        * Updated docs announcement banner for v0.3.3 release.
 
 ??? bug "Bug-fixes"
     - [x] **FFhelper:**
         * Fixed FFmpeg startup checks opening console windows on Windows in apps without a console _(e.g. `pythonw`, or windowed `.exe` files)_, with any FFmpeg _(#113)_.
     - [x] **FFdecoder:**
         * Fixed `-disable_ffmpeg_window` yielding no frames, and opening an FFmpeg window, on Windows when FFmpeg is a launcher shim _(e.g. Chocolatey)_. FFmpeg now starts with `CREATE_NO_WINDOW` instead of `DETACHED_PROCESS` _(#113)_.
+    - [x] **Docs:**
+        * Fixed VidGear install links in recipes pointing to OpenCV's PyPI page.
+
+??? question "Pull Requests"
+    * PR #117
+    * PR #115
+    * PR #114
 
 &nbsp;
 
 &nbsp;
 
-## v0.3.2 (2026-12-18) :material-new-box:
+## v0.3.2 (2026-12-18)
 
-???+ success "Updates/Improvements"
+??? success "Updates/Improvements"
     - [x] **FFhelper:**
         * Added `kill_process()` helper, stopping the whole FFmpeg process tree on Windows via Windows API _(no slow `taskkill` subprocess)_.
         * Failed device discovery on Linux now gives its likely reason in the `RuntimeError` itself, instead of logging it.
