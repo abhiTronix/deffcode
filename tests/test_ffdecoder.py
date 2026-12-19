@@ -1717,10 +1717,14 @@ def _unstabilized(messages: list[str]) -> list[str]:
         "truncated.ts",
     ],
 )
-def test_stabilize_sources(name: str, vidstab_warnings: list[str]) -> None:
+def test_stabilize_sources(
+    name: str, vidstab_warnings: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Testing `-stabilize` yields as many frames, of same shape, as decoding any source without it
     """
+    # pinned 2022 static build crashes on `.ts` if it loads charset modules of newer glibc (2.39)
+    monkeypatch.setenv("GCONV_PATH", os.devnull)
     plain, code = _decode_vidstab(name)
     frames, stabilized_code = _decode_vidstab(name, **{"-stabilize": True})
     assert plain and [x.shape for x in frames] == [x.shape for x in plain]
