@@ -244,18 +244,18 @@ It is something I am doing with my own free time. But so much more needs to be d
 
 Here is a Bibtex entry you can use to cite this project in a publication:
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25381407.svg)](https://doi.org/10.5281/zenodo.25381407)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25424721.svg)](https://doi.org/10.5281/zenodo.25424721)
 
 ```BibTeX
 @software{deffcode,
   author       = {Abhishek Thakur},
-  title        = {abhiTronix/deffcode: v0.3.2},
+  title        = {abhiTronix/deffcode: v0.3.3},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {v0.3.2},
-  doi          = {10.5281/zenodo.25381407},
-  url          = {https://doi.org/10.5281/zenodo.25381407},
+  version      = {v0.3.3},
+  doi          = {10.5281/zenodo.25424721},
+  url          = {https://doi.org/10.5281/zenodo.25424721},
 }
 ```
 
